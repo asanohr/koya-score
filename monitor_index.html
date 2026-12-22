@@ -88,6 +88,8 @@
       border:1px solid #dc2626;background:#dc2626;color:#fff;font-weight:700;}
     .chk-a button.ghost{background:#fff;color:#7a1f1f;border-color:#e0a0a0;font-weight:400;}
     .chk-foot{margin-top:8px;padding-top:6px;border-top:1px solid #f0d0d0;font-size:11px;color:#8a5a5a;}
+    .appver{font-size:11px;font-weight:400;color:var(--text-dim);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+      letter-spacing:.02em;margin-left:2px;vertical-align:1px;}
     .fetch-stats{font-size:12px;color:var(--text-dim);margin-left:8px;white-space:nowrap;}
     .fetch-stats.warn{color:#dc2626;font-weight:600;}
     .spinner{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;}
@@ -229,7 +231,7 @@
 <body>
 
 <header>
-  <h1>⚾ バーチャル高野連</h1>
+  <h1>⚾ バーチャル高野連 <span class="appver" id="appVer" title="ファイルの版。保守作業のときに使います"></span></h1>
   <div class="header-right">
     <div class="status-bar"><span class="dot" id="statusDot"></span><span id="statusText">読み込み中...</span><span class="fetch-stats" id="fetchStats"></span></div>
     <span class="gh-status" id="ghStatus"></span>
@@ -378,7 +380,7 @@
 //  定数
 // ═══════════════════════════════════════════════════
 // このファイルの版。Console から作業するときに、新しい版が読み込まれているかの確認に使う
-const APP_VERSION = '2026-12-22f';
+const APP_VERSION = '2026-12-22g';
 const BASE_URL    = 'http://www.hyogo-koyaren.or.jp';
 const INDEX_URL   = BASE_URL + '/taikai/result.php';
 const CONFIG_KEY    = 'koya_config';
@@ -2568,6 +2570,9 @@ function renderBulkEmbed() {
   const session = loadSession();
   const tid  = session.tournament_id || '';
   const games = enrichGamesWithMeta(loadCurrentData().games || [], session);
+  // 「その日の全試合」のコードは、軟式・近畿／全国大会を含まない（別の大会のため）。
+  // それらは会場ごとのコードから貼れる。
+  const mainGames = games.filter(g => !isOffTournamentRegion(g.venue || g.region));
   // 日付は、いま表示している試合そのものが持つ値を優先する。
   // セッションの試合日は日付が変わると繰り上がるため、それだけに頼ると
   // 前日の試合を見ているときに今日の日付を埋め込んでしまう。
@@ -2604,7 +2609,9 @@ function renderBulkEmbed() {
     + '日付 <b>' + esc(date) + '</b> が固定で入るので、後日この記事を開いても内容は変わりません。<br>'
     + '別の日のコードは「📋 過去のスコア一覧」の日付見出しから取得できます。'
     + '</div>';
-  h += block('この日の全試合', '（' + games.length + '試合）',
+  h += block('この日の全試合', '（' + mainGames.length + '試合）'
+               + (games.length !== mainGames.length
+                  ? '　※軟式・近畿／全国大会の' + (games.length - mainGames.length) + '試合は含みません' : ''),
              multiEmbedCode(tid, date, '', (session.tournament_name || '') + ' ' + date + ' 全試合'), 'all');
   for (let i = 0; i < venues.length; i++) {
     const v = venues[i];
@@ -3497,6 +3504,9 @@ function copyManualEmbed(id) {
 //  起動
 // ═══════════════════════════════════════════════════
 async function init() {
+  // ファイルの版を画面に出す（コンソールを開かなくても確かめられるように）
+  const vEl = document.getElementById('appVer');
+  if (vEl) vEl.textContent = 'v' + APP_VERSION;
   const cfg = loadConfig();
   intervalMinutes = (cfg.interval_minutes != null) ? cfg.interval_minutes : 5;
   document.getElementById('intervalSelect').value = String(intervalMinutes);

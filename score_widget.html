@@ -114,6 +114,7 @@ const P_REFRESH    = params.get('refresh'); // 指定時はその値（分）を
 const P_DATE       = (params.get('date')  || '').trim(); // YYYY-MM-DD。その日の全試合
 const P_VENUE      = (params.get('venue') || '').trim(); // 会場でしぼる（任意）
 const P_IDS        = (params.get('ids')   || '').split(',').map(x => x.trim()).filter(Boolean);
+const P_ALL        = params.get('all') === '1';   // 軟式・近畿／全国大会も含める
 const MULTI        = !P_ID && (!!P_DATE || P_IDS.length > 0);
 
 // ── ダークモード ──
@@ -181,6 +182,12 @@ function showError(msg) {
 // 1記事に個別のiframeを10〜15個並べると、同じ大会JSONをその数だけ
 // ダウンロードすることになる（1ファイル150KB超）。1つにまとめて解決する。
 function normV(s) { return String(s ?? '').replace(/[\s\u3000]/g, ''); }
+// 軟式と近畿／全国大会は別の大会。「その日の全試合」には既定で混ぜない。
+// 会場を指定したとき（venue=軟式 など）と all=1 のときは出す。
+function isOtherTournament(g) {
+  const v = normV(g.venue || g.region);
+  return v.includes('軟式') || v.includes('近畿') || v.includes('全国');
+}
 function roundNo(r) { const m = String(r ?? '').match(/(\d+)/); return m ? parseInt(m[1], 10) : 99; }
 function isEndG(g)     { return (g.game_status || '').includes('終了'); }
 function isPlayingG(g) { const a = (g.innings1 || [])[0]; return !isEndG(g) && a !== '' && a != null; }
@@ -362,6 +369,9 @@ async function load() {
       if (P_VENUE) {
         const want = normV(P_VENUE);
         list = list.filter(g => normV(g.venue || g.region) === want);
+      } else if (!P_ALL) {
+        // 会場の指定が無いときは、別の大会（軟式・近畿／全国）を除く
+        list = list.filter(g => !isOtherTournament(g));
       }
       if (!list.length) {
         setRoot('<div class="wh"><span class="ti">⚾ ' + esc(data.tournament_name || P_TOURNAMENT) + '</span></div>'
