@@ -365,7 +365,7 @@ async function testGitHub() {
   saveGitHubConfig();
   setCfgStatus('テスト中...', 'var(--text-dim)');
   try {
-    const r = await ghRequest('GET', '');
+    const r = { name: await BACKEND.test() };
     setCfgStatus('✅ 接続成功：' + (r?.name || ''), 'var(--win)');
   } catch(e) {
     setCfgStatus('❌ ' + e.message, '#dc2626');
@@ -376,56 +376,243 @@ function setCfgStatus(msg, color) {
   el.textContent = msg; el.style.color = color;
 }
 
+
 // ═══════════════════════════════════════════════════
-// GitHub API
+//  窓口（BACKEND）
 // ═══════════════════════════════════════════════════
-async function ghRequest(method, path, body) {
-  const cfg = loadConfig();
-  if (!cfg.gh_token) throw new Error('GitHubトークンが未設定です（⚙️ GitHub設定）');
-  if (!cfg.gh_owner || !cfg.gh_repo) throw new Error('Owner/Repoが未設定です（⚙️ GitHub設定）');
-  const url = `https://api.github.com/repos/${cfg.gh_owner}/${cfg.gh_repo}/contents/${path}`;
-  const opts = {
-    method,
-    headers: {
-      'Authorization': 'token ' + cfg.gh_token,
-      'Accept': 'application/vnd.github.v3+json',
-      'Content-Type': 'application/json',
-    },
-  };
-  if (body) opts.body = JSON.stringify(body);
-  const res = await fetch(url, opts);
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({}));
-    throw new Error('GitHub API (' + res.status + '): ' + (e.message || '不明'));
-  }
-  return res.status === 204 ? null : await res.json();
-}
-async function ghRead(path) { return await ghRequest('GET', path); }
-function ghEncode(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
-  return btoa(bin);
-}
-async function ghWrite(path, content, msg) {
-  const existing = await ghRead(path);
-  const body = {
-    message: msg || 'データ更新',
-    content: ghEncode(JSON.stringify(content, null, 2)),
-    branch:  loadConfig().gh_branch || 'main',
-  };
-  if (existing?.sha) body.sha = existing.sha;
+// 2026-12-21 新設。
+// 外とのやり取り（取得先サイト・データの読み書き）は、すべてこの層だけを通す。
+// 将来 会社サーバーへ移すとき、差し替えるのはここだけで済むようにするための整理。
+//
+//   github … 取得＝Cloudflare Worker ／ 保存＝GitHub Contents API（＝現行。既定）
+//   server … 取得＝ api/fetch        ／ 保存＝ api/file        （＝移植後）
+//
+// 既定は github のままなので、この整理では動作は何も変わらない。
+//
+// 切り替えはコンソールから（アプリのファイルを書き換える必要はない）：
+//   showBackend()                                       いまの設定を見る
+//   setBackend('server','http://localhost:8000/')        手元の仮サーバーに向ける
+//   setBackend('server','https://example.co.jp/koya/')   会社サーバーに向ける
+//   setBackend('github')                                 現行に戻す
+// 切り替えたあとは画面を再読み込みすること。
+//
+// server モードが呼ぶ窓口（サーバー側に用意してもらうのはこの3本だけ）：
+//   GET    {base}api/fetch?url=<取得先>    取得先のバイト列をそのまま返す
+//   GET    {base}api/file?path=data/x.json 保存してあるファイルを返す（無ければ404）
+//   POST   {base}api/file?path=data/x.json 本文をそのままそのパスに保存する
+//   DELETE {base}api/file?path=data/x.json そのパスを削除する
+//   （公開データの閲覧は {base}data/x.json を静的に配信するだけ）
+
+const BACKEND_KEY = 'koya_backend';
+const BACKEND_DEFAULT = { mode: 'github', base: '' };
+
+function getBackendConfig() {
   try {
-    return await ghRequest('PUT', path, body);
-  } catch(e) {
-    if (e.message.includes('409')) {
-      const fresh = await ghRead(path);
-      if (fresh?.sha) body.sha = fresh.sha;
-      return await ghRequest('PUT', path, body);
-    }
-    throw e;
-  }
+    const raw = localStorage.getItem(BACKEND_KEY);
+    if (!raw) return { ...BACKEND_DEFAULT };
+    return { ...BACKEND_DEFAULT, ...JSON.parse(raw) };
+  } catch(e) { return { ...BACKEND_DEFAULT }; }
 }
+function setBackend(mode, base) {
+  if (mode !== 'github' && mode !== 'server') { console.error("mode は 'github' か 'server' です"); return; }
+  if (mode === 'server' && !base) { console.error('server のときは base が必要です（例: http://localhost:8000/）'); return; }
+  const cfg = { mode, base: base ? (String(base).replace(/\/*$/, '') + '/') : '' };
+  try { localStorage.setItem(BACKEND_KEY, JSON.stringify(cfg)); } catch(e) { console.error(e); return; }
+  console.log('窓口を切り替えました：', cfg, '→ 画面を再読み込みしてください');
+  return cfg;
+}
+function showBackend() { const c = getBackendConfig(); console.log('いまの窓口：', c); return c; }
+function _serverBase() { return getBackendConfig().base; }
+
+// ─── 現行：Cloudflare Worker ＋ GitHub ───────────────
+const GITHUB_BACKEND = {
+  label: 'GitHub（現行）',
+
+  publicBase() {
+    return location.href.replace(/\?.*$/, '').replace(/[^/]*$/, '');
+  },
+
+  // 外部に配る埋め込みコード用の基点（いま開いている場所ではなく、公開先）
+  siteBase() {
+    const cfg = loadConfig();
+    return 'https://' + cfg.gh_owner + '.github.io/' + cfg.gh_repo + '/';
+  },
+
+  isConfigured() {
+    const cfg = loadConfig();
+    return !!(cfg.gh_token && cfg.gh_owner && cfg.gh_repo);
+  },
+
+  async test() {
+    const r = await this._request('GET', '');
+    return r?.name || '';
+  },
+
+  async readText(path) {
+    const file = await this._request('GET', path);
+    if (!file?.content) return null;
+    return this._decode(file.content);
+  },
+
+  // build(いまの中身 or null) → 実際に書く文字列
+  // 書き込み前に必ず現在の中身を読んで build に渡すので、
+  // 「手元に無いものは消える」という上書き事故を防げる。
+  async writeText(path, build, msg) {
+    const existing = await this._request('GET', path);
+    const make = (file) => build(file?.content ? this._decode(file.content) : null);
+    const body = {
+      message: msg || 'データ更新',
+      content: this._encode(make(existing)),
+      branch:  loadConfig().gh_branch || 'main',
+    };
+    if (existing?.sha) body.sha = existing.sha;
+    try {
+      return await this._request('PUT', path, body);
+    } catch(e) {
+      // 409: SHA競合（他のタブ／デバイスが先に書き込んだ）
+      // → 最新を読み直し、統合したうえで書き直す（相手の変更を消さない）
+      if (String(e.message).includes('409')) {
+        const fresh = await this._request('GET', path);
+        body.content = this._encode(make(fresh));
+        if (fresh?.sha) body.sha = fresh.sha; else delete body.sha;
+        return await this._request('PUT', path, body);
+      }
+      throw e;
+    }
+  },
+
+  async deleteFile(path, msg) {
+    const existing = await this._request('GET', path);
+    if (!existing?.sha) return;
+    return await this._request('DELETE', path, {
+      message: msg || '削除',
+      sha: existing.sha,
+      branch: loadConfig().gh_branch || 'main',
+    });
+  },
+
+  async _request(method, path, body) {
+    const cfg = loadConfig();
+    if (!cfg.gh_token) throw new Error('GitHubトークンが未設定です（⚙️設定）');
+    if (!cfg.gh_owner || !cfg.gh_repo) throw new Error('Owner/Repoが未設定です（⚙️設定）');
+    const url = `https://api.github.com/repos/${cfg.gh_owner}/${cfg.gh_repo}/contents/${path}`;
+    const opts = {
+      method,
+      headers: {
+        'Authorization': 'token ' + cfg.gh_token,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json',
+      },
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error('GitHub API (' + res.status + '): ' + (e.message || '不明'));
+    }
+    return res.status === 204 ? null : await res.json();
+  },
+
+  _encode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin);
+  },
+  _decode(b64) {
+    const bin = atob(String(b64).replace(/\n/g, ''));
+    return new TextDecoder('utf-8').decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+  },
+};
+
+// ─── 移植後：会社サーバー ─────────────────────────────
+const SERVER_BACKEND = {
+  label: 'サーバー',
+
+  publicBase() { return _serverBase(); },
+
+  siteBase() { return _serverBase(); },
+
+  isConfigured() { return !!_serverBase(); },
+
+  async test() {
+    const res = await fetch(_serverBase() + 'api/file?path=data/index.json&_=' + Date.now(),
+                            { cache: 'no-store' });
+    if (!res.ok && res.status !== 404) throw new Error('HTTP ' + res.status);
+    return _serverBase();
+  },
+
+  async readText(path) {
+    const res = await fetch(_serverBase() + 'api/file?path=' + encodeURIComponent(path) + '&_=' + Date.now(),
+                            { cache: 'no-store' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error('読み込み失敗 (server ' + res.status + ')');
+    return await res.text();
+  },
+
+  async writeText(path, build, msg) {
+    const current = await this.readText(path);
+    const text = build(current);
+    const res = await fetch(_serverBase() + 'api/file?path=' + encodeURIComponent(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Koya-Message': encodeURIComponent(msg || 'データ更新') },
+      body: text,
+    });
+    if (!res.ok) throw new Error('保存失敗 (server ' + res.status + ')');
+    return await res.json().catch(() => null);
+  },
+
+  async deleteFile(path, msg) {
+    const res = await fetch(_serverBase() + 'api/file?path=' + encodeURIComponent(path), { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) throw new Error('削除失敗 (server ' + res.status + ')');
+    return null;
+  },
+};
+
+const BACKEND = (getBackendConfig().mode === 'server') ? SERVER_BACKEND : GITHUB_BACKEND;
+
+// 1MB に近づいたら知らせる（GitHub Contents API はそれを超えると読めなくなる）
+const GH_SIZE_WARN_BYTES = 800 * 1024;
+function warnIfLarge(path, json) {
+  const bytes = new TextEncoder().encode(json).length;
+  if (bytes >= GH_SIZE_WARN_BYTES) console.warn('ファイルが大きくなっています:', path, bytes, 'バイト');
+}
+
+// ─── アプリ本体が使う共通の入り口 ───────────────────
+// これより下のコードは、GitHubかサーバーかを一切意識しない。
+async function readJsonFile(path) {
+  const text = await BACKEND.readText(path);
+  if (text == null) return null;
+  try { return JSON.parse(text); }
+  catch(e) { console.warn('JSONとして読めませんでした:', path, e); return null; }
+}
+async function writeJsonFile(path, content, msg, mergeFn) {
+  return await BACKEND.writeText(path, (currentText) => {
+    let payload = content;
+    if (mergeFn && currentText) {
+      try { payload = mergeFn(JSON.parse(currentText), content); }
+      catch(e) { console.warn('統合に失敗したのでそのまま書き込みます:', e); }
+    }
+    const json = JSON.stringify(payload, null, 2);
+    warnIfLarge(path, json);
+    return json;
+  }, msg);
+}
+async function deleteDataFile(path, msg) { return await BACKEND.deleteFile(path, msg); }
+function publicBase() { return BACKEND.publicBase(); }
+function siteBase() { return BACKEND.siteBase(); }
+
+// 旧名（これまでのコンソール作業の手順書がそのまま動くように残す）
+async function ghWrite(path, content, msg, mergeFn) { return await writeJsonFile(path, content, msg, mergeFn); }
+async function ghDeleteFile(path, msg) { return await deleteDataFile(path, msg); }
+async function ghRead(path) {
+  if (BACKEND !== GITHUB_BACKEND) {
+    throw new Error('ghRead は GitHub 用です。サーバー窓口では readJsonFile(path) を使ってください');
+  }
+  return await GITHUB_BACKEND._request('GET', path);
+}
+function ghDecode(b64) { return GITHUB_BACKEND._decode(b64); }
+function ghEncode(str) { return GITHUB_BACKEND._encode(str); }
 
 // ═══════════════════════════════════════════════════
 // スコアテーブル構築
@@ -713,16 +900,14 @@ async function confirmScore() {
     await ghWrite(path, content, 'スコア手動入力: ' + (g.tournament_name || currentGameId));
 
     // data/index.json に登録（大会名でグループ化できるよう）
-    const ghDecode = b64 => {
+    const _unusedDecode = b64 => {
       const bin = atob(b64.replace(/\n/g,''));
       return new TextDecoder('utf-8').decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
     };
     const indexPath = 'data/index.json';
     let index = { tournaments: [] };
-    const existingIdx = await ghRead(indexPath);
-    if (existingIdx?.content) {
-      try { index = JSON.parse(ghDecode(existingIdx.content)); } catch(e) {}
-    }
+    const existingIdx = await readJsonFile(indexPath);
+    if (existingIdx) index = existingIdx;
     const entry = {
       id: currentGameId,
       name: g.tournament_name || 'カスタムスコア',
@@ -744,7 +929,7 @@ async function confirmScore() {
     localStorage.setItem(MANUAL_IDS_KEY, JSON.stringify(ids));
 
     // iframeタグ生成（GitHub Pages URL）
-    const baseUrl  = 'https://' + cfg.gh_owner + '.github.io/' + cfg.gh_repo + '/';
+    const baseUrl  = siteBase();
     const widgetUrl = baseUrl + 'score_widget.html'
       + '?tournament=' + encodeURIComponent(currentGameId)
       + '&id='         + encodeURIComponent(currentGameId);
@@ -825,7 +1010,7 @@ function newGame() {
 async function loadEditGame(id) {
   setMsg('読み込み中...', 'ok');
   try {
-    const base = location.href.replace(/\?.*$/, '').replace(/[^/]*$/, '');
+    const base = publicBase();
     const res  = await fetch(base + 'data/' + encodeURIComponent(id) + '.json?_=' + Date.now());
     if (!res.ok) throw new Error('データが見つかりません (HTTP ' + res.status + ')');
     const data = await res.json();
@@ -862,7 +1047,7 @@ async function loadEditGame(id) {
     // 現在のiframeタグを表示
     const cfg = loadConfig();
     if (cfg.gh_owner && cfg.gh_repo) {
-      const baseUrl   = 'https://' + cfg.gh_owner + '.github.io/' + cfg.gh_repo + '/';
+      const baseUrl   = siteBase();
       const widgetUrl = baseUrl + 'score_widget.html'
         + '?tournament=' + encodeURIComponent(id)
         + '&id='         + encodeURIComponent(game.id || id);

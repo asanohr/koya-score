@@ -74,6 +74,31 @@
       padding:8px 12px;font-size:14px;font-weight:600;color:var(--text-dim);line-height:1.35;
       background:var(--surface);
     }
+    /* ── 複数試合モード ── */
+    .gh{padding:7px 12px;font-size:12px;font-weight:700;color:var(--text-dim);
+        background:var(--surface2);border-top:1px solid var(--border);}
+    .gr{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;
+        border-top:1px solid var(--border);background:var(--surface);}
+    .gr:hover{background:var(--surface2);}
+    .gr .rd{font-size:11px;color:var(--text-dim);white-space:nowrap;flex-shrink:0;min-width:48px;}
+    .gr .mu{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;}
+    .gr .nm1{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .gr .sc{font-weight:800;font-size:15px;white-space:nowrap;flex-shrink:0;}
+    .gr .sc .w{color:var(--win);}
+    .gr .bg{font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap;flex-shrink:0;}
+    .gr .bg.e{background:rgba(29,111,216,.1);color:var(--accent);border:1px solid rgba(29,111,216,.35);}
+    .gr .bg.p{background:rgba(217,119,87,.12);color:var(--playing);border:1px solid rgba(217,119,87,.4);}
+    .gr .bg.b{background:var(--surface2);color:var(--pre);border:1px solid var(--border);}
+    .gr .ar{font-size:10px;color:var(--text-dim);flex-shrink:0;}
+    .rx{border-top:1px solid var(--border);background:var(--surface2);overflow-x:auto;}
+    .rx .st td,.rx .st th{background:transparent;}
+    .rx .gn{background:transparent;padding:6px 12px 10px;}
+    @media(max-width:480px){
+      .gr{gap:6px;padding:8px 10px;}
+      .gr .rd{min-width:40px;font-size:10px;}
+      .gr .nm1{font-size:13px;}
+      .gr .sc{font-size:14px;}
+    }
   </style>
 </head>
 <body>
@@ -85,6 +110,11 @@ const P_TOURNAMENT = (params.get('tournament') || '').trim(); // 大会ID（必�
 const P_ID         = (params.get('id')         || '').trim(); // 試合ID（必須）
 const P_THEME      = params.get('theme') || 'light';
 const P_REFRESH    = params.get('refresh'); // 指定時はその値（分）を固定使用
+// 複数試合モード（2026-12-22 追加）。id= を使う従来の貼り方は何も変わらない。
+const P_DATE       = (params.get('date')  || '').trim(); // YYYY-MM-DD。その日の全試合
+const P_VENUE      = (params.get('venue') || '').trim(); // 会場でしぼる（任意）
+const P_IDS        = (params.get('ids')   || '').split(',').map(x => x.trim()).filter(Boolean);
+const MULTI        = !P_ID && (!!P_DATE || P_IDS.length > 0);
 
 // ── ダークモード ──
 if (P_THEME === 'dark') {
@@ -147,8 +177,16 @@ function showError(msg) {
     + '<div class="nm">⚠️ ' + esc(msg) + '</div>');
 }
 
-function renderGame(g) {
-  // 延長判定：10回以降に実際の得点がある回まで表示、なければ9回で打ち切り
+// ── 複数試合モード（2026-12-22 追加）──
+// 1記事に個別のiframeを10〜15個並べると、同じ大会JSONをその数だけ
+// ダウンロードすることになる（1ファイル150KB超）。1つにまとめて解決する。
+function normV(s) { return String(s ?? '').replace(/[\s\u3000]/g, ''); }
+function roundNo(r) { const m = String(r ?? '').match(/(\d+)/); return m ? parseInt(m[1], 10) : 99; }
+function isEndG(g)     { return (g.game_status || '').includes('終了'); }
+function isPlayingG(g) { const a = (g.innings1 || [])[0]; return !isEndG(g) && a !== '' && a != null; }
+
+// 回ごとのスコア表（個別表示と複数表示の展開で共用）
+function scoreTableHtml(g) {
   const raw1 = g.innings1 || [], raw2 = g.innings2 || [];
   let maxInn = 9;
   const rawMax = Math.max(raw1.length, raw2.length);
@@ -159,6 +197,91 @@ function renderGame(g) {
   }
   const i1 = pad(raw1, maxInn).slice(0, maxInn);
   const i2 = pad(raw2, maxInn).slice(0, maxInn);
+  let th = '<th style="text-align:left;padding-left:12px;">チーム</th>';
+  for (let i = 1; i <= maxInn; i++) th += '<th>' + i + '</th>';
+  th += '<th>計</th>';
+  const row = (nm, ins, tot) => {
+    let r = '<tr><td class="tn">' + (esc(nm) || '(未定)') + '</td>';
+    ins.forEach(s => {
+      const ok = s !== '' && s != null;
+      r += '<td class="inn' + (ok ? ' ok' : '') + '">' + (ok ? esc(s) : '−') + '</td>';
+    });
+    r += '<td class="tot">' + (esc(tot) || '−') + '</td></tr>';
+    return r;
+  };
+  return '<table class="st"><thead><tr>' + th + '</tr></thead><tbody>'
+       + row(g.team1, i1, g.total1) + row(g.team2, i2, g.total2) + '</tbody></table>';
+}
+
+function toggleRow(el) {
+  const x = el.nextElementSibling;
+  if (!x || !x.classList.contains('rx')) return;
+  const open = x.style.display === 'none';
+  x.style.display = open ? 'block' : 'none';
+  const ar = el.querySelector('.ar');
+  if (ar) ar.textContent = open ? '▲' : '▼';
+  notifyHeight();
+}
+
+function renderList(games, data) {
+  const anyPlaying = games.some(isPlayingG);
+
+  // 会場ごとにまとめる（データに出てきた順）。会場内は 第1試合・第2試合… の順
+  const order = [], byV = {};
+  for (const g of games) {
+    const v = normV(g.venue || g.region) || 'その他';
+    if (!byV[v]) { byV[v] = []; order.push(v); }
+    byV[v].push(g);
+  }
+  for (const v of order) byV[v].sort((a, b) => roundNo(a.round) - roundNo(b.round));
+
+  const rowHtml = (g) => {
+    const end = isEndG(g), play = isPlayingG(g);
+    const badge = end  ? '<span class="bg e">終了</span>'
+                : play ? '<span class="bg p">試合中</span>'
+                       : '<span class="bg b">試合前</span>';
+    const a = parseInt(g.total1), b = parseInt(g.total2);
+    const has = !isNaN(a) && !isNaN(b);
+    const sc = has
+      ? '<span class="sc"><span' + (a > b ? ' class="w"' : '') + '>' + esc(g.total1) + '</span>'
+        + '－<span' + (b > a ? ' class="w"' : '') + '>' + esc(g.total2) + '</span></span>'
+      : '<span class="sc" style="color:var(--text-dim);font-weight:600;">－</span>';
+    const note = g.note ? '<div class="gn">' + esc(g.note).replace(/\n/g, '<br>') + '</div>' : '';
+    return '<div class="gr" onclick="toggleRow(this)">'
+      + '<span class="rd">' + esc(g.round || '') + '</span>'
+      + '<span class="mu"><span class="nm1">' + (esc(g.team1) || '(未定)') + '</span>'
+      + sc
+      + '<span class="nm1">' + (esc(g.team2) || '(未定)') + '</span></span>'
+      + badge + '<span class="ar">▼</span></div>'
+      + '<div class="rx" style="display:none;">' + scoreTableHtml(g) + note + '</div>';
+  };
+
+  const body = order.map(v =>
+    '<div class="gh">🏟 ' + esc(v) + '</div>' + byV[v].map(rowHtml).join('')
+  ).join('');
+
+  // 見出し：大会名　日付（＋会場でしぼっているときは会場名）
+  const first = games[0] || {};
+  const dateLabel = first.game_date_label
+    || (P_DATE ? (parseInt(P_DATE.slice(5, 7)) + '月' + parseInt(P_DATE.slice(8, 10)) + '日') : '');
+  const tparts = [data.tournament_name || first.tournament_name || '', dateLabel];
+  if (P_VENUE) tparts.push(normV(P_VENUE));
+  const title = tparts.filter(Boolean).join('　') || '試合一覧';
+  const headerBg = anyPlaying ? 'var(--playing)' : 'var(--accent)';
+
+  setRoot(
+    '<div class="wh" style="background:' + headerBg + '">'
+    + '<span class="ti">⚾ ' + esc(title) + '</span>'
+    + '<span style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);'
+    + 'border-radius:4px;font-size:10px;font-weight:700;padding:2px 8px;white-space:nowrap;flex-shrink:0;">'
+    + games.length + '試合</span></div>'
+    + '<div class="gl">' + body + '</div>'
+  );
+  scheduleRefresh(anyPlaying);
+}
+
+function renderGame(g) {
+  const raw1 = g.innings1 || [];
 
   // ヘッダー：大会名　その他情報（日付・回戦・会場）
   const parts = [];
@@ -180,21 +303,7 @@ function renderGame(g) {
     ? '<span style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:4px;font-size:10px;font-weight:700;padding:2px 8px;white-space:nowrap;flex-shrink:0;">終了</span>'
     : isPlaying
     ? '<span style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:4px;font-size:10px;font-weight:700;padding:2px 8px;white-space:nowrap;flex-shrink:0;">試合中</span>'
-    : '';
-
-  let th = '<th style="text-align:left;padding-left:12px;">チーム</th>';
-  for (let i = 1; i <= maxInn; i++) th += '<th>' + i + '</th>';
-  th += '<th>計</th>';
-
-  const row = (nm, ins, tot) => {
-    let r = '<tr><td class="tn">' + (esc(nm) || '(未定)') + '</td>';
-    ins.forEach(s => {
-      const ok = s !== '' && s != null;
-      r += '<td class="inn' + (ok ? ' ok' : '') + '">' + (ok ? esc(s) : '−') + '</td>';
-    });
-    r += '<td class="tot">' + (esc(tot) || '−') + '</td></tr>';
-    return r;
-  };
+    : '<span style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:4px;font-size:10px;font-weight:700;padding:2px 8px;white-space:nowrap;flex-shrink:0;">試合前</span>';
 
   const noteHtml = g.note
     ? '<div class="gn">' + esc(g.note).replace(/\n/g, '<br>') + '</div>'
@@ -203,10 +312,8 @@ function renderGame(g) {
   setRoot(
     '<div class="wh" style="background:' + headerBg + '"><span class="ti">⚾ ' + esc(title) + '</span>' + endBadge + '</div>'
     + '<div class="gl"><div class="gi">'
-    + '<table class="st"><thead><tr>' + th + '</tr></thead><tbody>'
-    + row(g.team1, i1, g.total1)
-    + row(g.team2, i2, g.total2)
-    + '</tbody></table></div></div>'
+    + scoreTableHtml(g)
+    + '</div></div>'
     + noteHtml
   );
   scheduleRefresh(isPlaying);
@@ -222,7 +329,10 @@ async function load() {
     }
     return;
   }
-  if (!P_ID) { showError('URLパラメータ "id" が指定されていません'); return; }
+  if (!P_ID && !MULTI) {
+    showError('URLパラメータ "id"（1試合）か "date"（その日の全試合）が必要です');
+    return;
+  }
   showLoading();
 
   // score_widget.html と同じオリジンの data/{tournament}.json を取得
@@ -230,12 +340,41 @@ async function load() {
   const dataUrl = base + 'data/' + encodeURIComponent(P_TOURNAMENT) + '.json';
 
   try {
-    // ?_= でブラウザキャッシュを回避（CDNキャッシュは別途）
-    const res = await fetch(dataUrl + '?_=' + Date.now());
+    // ?_= でブラウザキャッシュを回避。
+    // 分単位に丸めているのは、同じ記事に複数のiframeが貼られたとき、
+    // 同じ分のあいだは1回のダウンロードを共有させるため（ミリ秒だと全部別物になる）。
+    const res = await fetch(dataUrl + '?_=' + Math.floor(Date.now() / 60000));
     if (!res.ok) throw new Error('大会データが見つかりません（' + P_TOURNAMENT + '）');
     const data = await res.json();
-    // games（当日）と saved_games（履歴）の両方を検索
-    const allGames = [...(data.games || []), ...(data.saved_games || [])];
+    // games（当日）と saved_games（履歴）の両方を対象にする
+    const seen = new Set();
+    const allGames = [...(data.games || []), ...(data.saved_games || [])]
+      .filter(g => { if (seen.has(g.id)) return false; seen.add(g.id); return true; });
+
+    if (MULTI) {
+      let list;
+      if (P_IDS.length) {
+        // 指定された順に並べる
+        list = P_IDS.map(id => allGames.find(g => g.id === id)).filter(Boolean);
+      } else {
+        list = allGames.filter(g => (g.game_date || '') === P_DATE);
+      }
+      if (P_VENUE) {
+        const want = normV(P_VENUE);
+        list = list.filter(g => normV(g.venue || g.region) === want);
+      }
+      if (!list.length) {
+        setRoot('<div class="wh"><span class="ti">⚾ ' + esc(data.tournament_name || P_TOURNAMENT) + '</span></div>'
+          + '<div class="nm">この日の試合はありません'
+          + '<div style="margin-top:8px;font-size:11px;">' + esc(P_DATE || P_IDS.join(', '))
+          + (P_VENUE ? '　会場: ' + esc(P_VENUE) : '') + '</div></div>');
+        scheduleRefresh(false);
+        return;
+      }
+      renderList(list, data);
+      return;
+    }
+
     const game = allGames.find(g => g.id === P_ID);
     if (!game) {
       setRoot(

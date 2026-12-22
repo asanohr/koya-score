@@ -89,6 +89,7 @@
       background:rgba(107,114,128,.12);color:#6b7280;border:1px solid rgba(107,114,128,.3);
       white-space:nowrap;flex-shrink:0;
     }
+    .badge-fixed{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:700;background:#e0f2fe;color:#075985;border:1px solid #38bdf8;margin-left:6px;}
     .g-arrow{font-size:11px;color:var(--text-dim);flex-shrink:0;}
 
     /* iframeコード欄 */
@@ -164,7 +165,245 @@ function fmtDate(iso) {
   return parseInt(parts[0]) + '年' + parseInt(parts[1]) + '月' + parseInt(parts[2]) + '日';
 }
 
-const base = location.href.replace(/\?.*$/,'').replace(/[^/]*$/,'');
+
+// ═══════════════════════════════════════════════════
+//  窓口（BACKEND）
+// ═══════════════════════════════════════════════════
+// 2026-12-21 新設。
+// 外とのやり取り（取得先サイト・データの読み書き）は、すべてこの層だけを通す。
+// 将来 会社サーバーへ移すとき、差し替えるのはここだけで済むようにするための整理。
+//
+//   github … 取得＝Cloudflare Worker ／ 保存＝GitHub Contents API（＝現行。既定）
+//   server … 取得＝ api/fetch        ／ 保存＝ api/file        （＝移植後）
+//
+// 既定は github のままなので、この整理では動作は何も変わらない。
+//
+// 切り替えはコンソールから（アプリのファイルを書き換える必要はない）：
+//   showBackend()                                       いまの設定を見る
+//   setBackend('server','http://localhost:8000/')        手元の仮サーバーに向ける
+//   setBackend('server','https://example.co.jp/koya/')   会社サーバーに向ける
+//   setBackend('github')                                 現行に戻す
+// 切り替えたあとは画面を再読み込みすること。
+//
+// server モードが呼ぶ窓口（サーバー側に用意してもらうのはこの3本だけ）：
+//   GET    {base}api/fetch?url=<取得先>    取得先のバイト列をそのまま返す
+//   GET    {base}api/file?path=data/x.json 保存してあるファイルを返す（無ければ404）
+//   POST   {base}api/file?path=data/x.json 本文をそのままそのパスに保存する
+//   DELETE {base}api/file?path=data/x.json そのパスを削除する
+//   （公開データの閲覧は {base}data/x.json を静的に配信するだけ）
+
+const BACKEND_KEY = 'koya_backend';
+const BACKEND_DEFAULT = { mode: 'github', base: '' };
+
+function getBackendConfig() {
+  try {
+    const raw = localStorage.getItem(BACKEND_KEY);
+    if (!raw) return { ...BACKEND_DEFAULT };
+    return { ...BACKEND_DEFAULT, ...JSON.parse(raw) };
+  } catch(e) { return { ...BACKEND_DEFAULT }; }
+}
+function setBackend(mode, base) {
+  if (mode !== 'github' && mode !== 'server') { console.error("mode は 'github' か 'server' です"); return; }
+  if (mode === 'server' && !base) { console.error('server のときは base が必要です（例: http://localhost:8000/）'); return; }
+  const cfg = { mode, base: base ? (String(base).replace(/\/*$/, '') + '/') : '' };
+  try { localStorage.setItem(BACKEND_KEY, JSON.stringify(cfg)); } catch(e) { console.error(e); return; }
+  console.log('窓口を切り替えました：', cfg, '→ 画面を再読み込みしてください');
+  return cfg;
+}
+function showBackend() { const c = getBackendConfig(); console.log('いまの窓口：', c); return c; }
+function _serverBase() { return getBackendConfig().base; }
+
+// ─── 現行：Cloudflare Worker ＋ GitHub ───────────────
+const GITHUB_BACKEND = {
+  label: 'GitHub（現行）',
+
+  publicBase() {
+    return location.href.replace(/\?.*$/, '').replace(/[^/]*$/, '');
+  },
+
+  // 外部に配る埋め込みコード用の基点（いま開いている場所ではなく、公開先）
+  siteBase() {
+    const cfg = loadConfig();
+    return 'https://' + cfg.gh_owner + '.github.io/' + cfg.gh_repo + '/';
+  },
+
+  isConfigured() {
+    const cfg = loadConfig();
+    return !!(cfg.gh_token && cfg.gh_owner && cfg.gh_repo);
+  },
+
+  async test() {
+    const r = await this._request('GET', '');
+    return r?.name || '';
+  },
+
+  async readText(path) {
+    const file = await this._request('GET', path);
+    if (!file?.content) return null;
+    return this._decode(file.content);
+  },
+
+  // build(いまの中身 or null) → 実際に書く文字列
+  // 書き込み前に必ず現在の中身を読んで build に渡すので、
+  // 「手元に無いものは消える」という上書き事故を防げる。
+  async writeText(path, build, msg) {
+    const existing = await this._request('GET', path);
+    const make = (file) => build(file?.content ? this._decode(file.content) : null);
+    const body = {
+      message: msg || 'データ更新',
+      content: this._encode(make(existing)),
+      branch:  loadConfig().gh_branch || 'main',
+    };
+    if (existing?.sha) body.sha = existing.sha;
+    try {
+      return await this._request('PUT', path, body);
+    } catch(e) {
+      // 409: SHA競合（他のタブ／デバイスが先に書き込んだ）
+      // → 最新を読み直し、統合したうえで書き直す（相手の変更を消さない）
+      if (String(e.message).includes('409')) {
+        const fresh = await this._request('GET', path);
+        body.content = this._encode(make(fresh));
+        if (fresh?.sha) body.sha = fresh.sha; else delete body.sha;
+        return await this._request('PUT', path, body);
+      }
+      throw e;
+    }
+  },
+
+  async deleteFile(path, msg) {
+    const existing = await this._request('GET', path);
+    if (!existing?.sha) return;
+    return await this._request('DELETE', path, {
+      message: msg || '削除',
+      sha: existing.sha,
+      branch: loadConfig().gh_branch || 'main',
+    });
+  },
+
+  async _request(method, path, body) {
+    const cfg = loadConfig();
+    if (!cfg.gh_token) throw new Error('GitHubトークンが未設定です（⚙️設定）');
+    if (!cfg.gh_owner || !cfg.gh_repo) throw new Error('Owner/Repoが未設定です（⚙️設定）');
+    const url = `https://api.github.com/repos/${cfg.gh_owner}/${cfg.gh_repo}/contents/${path}`;
+    const opts = {
+      method,
+      headers: {
+        'Authorization': 'token ' + cfg.gh_token,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json',
+      },
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error('GitHub API (' + res.status + '): ' + (e.message || '不明'));
+    }
+    return res.status === 204 ? null : await res.json();
+  },
+
+  _encode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin);
+  },
+  _decode(b64) {
+    const bin = atob(String(b64).replace(/\n/g, ''));
+    return new TextDecoder('utf-8').decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+  },
+};
+
+// ─── 移植後：会社サーバー ─────────────────────────────
+const SERVER_BACKEND = {
+  label: 'サーバー',
+
+  publicBase() { return _serverBase(); },
+
+  siteBase() { return _serverBase(); },
+
+  isConfigured() { return !!_serverBase(); },
+
+  async test() {
+    const res = await fetch(_serverBase() + 'api/file?path=data/index.json&_=' + Date.now(),
+                            { cache: 'no-store' });
+    if (!res.ok && res.status !== 404) throw new Error('HTTP ' + res.status);
+    return _serverBase();
+  },
+
+  async readText(path) {
+    const res = await fetch(_serverBase() + 'api/file?path=' + encodeURIComponent(path) + '&_=' + Date.now(),
+                            { cache: 'no-store' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error('読み込み失敗 (server ' + res.status + ')');
+    return await res.text();
+  },
+
+  async writeText(path, build, msg) {
+    const current = await this.readText(path);
+    const text = build(current);
+    const res = await fetch(_serverBase() + 'api/file?path=' + encodeURIComponent(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Koya-Message': encodeURIComponent(msg || 'データ更新') },
+      body: text,
+    });
+    if (!res.ok) throw new Error('保存失敗 (server ' + res.status + ')');
+    return await res.json().catch(() => null);
+  },
+
+  async deleteFile(path, msg) {
+    const res = await fetch(_serverBase() + 'api/file?path=' + encodeURIComponent(path), { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) throw new Error('削除失敗 (server ' + res.status + ')');
+    return null;
+  },
+};
+
+const BACKEND = (getBackendConfig().mode === 'server') ? SERVER_BACKEND : GITHUB_BACKEND;
+
+// 1MB に近づいたら知らせる（GitHub Contents API はそれを超えると読めなくなる）
+const GH_SIZE_WARN_BYTES = 800 * 1024;
+function warnIfLarge(path, json) {
+  const bytes = new TextEncoder().encode(json).length;
+  if (bytes >= GH_SIZE_WARN_BYTES) console.warn('ファイルが大きくなっています:', path, bytes, 'バイト');
+}
+
+// ─── アプリ本体が使う共通の入り口 ───────────────────
+// これより下のコードは、GitHubかサーバーかを一切意識しない。
+async function readJsonFile(path) {
+  const text = await BACKEND.readText(path);
+  if (text == null) return null;
+  try { return JSON.parse(text); }
+  catch(e) { console.warn('JSONとして読めませんでした:', path, e); return null; }
+}
+async function writeJsonFile(path, content, msg, mergeFn) {
+  return await BACKEND.writeText(path, (currentText) => {
+    let payload = content;
+    if (mergeFn && currentText) {
+      try { payload = mergeFn(JSON.parse(currentText), content); }
+      catch(e) { console.warn('統合に失敗したのでそのまま書き込みます:', e); }
+    }
+    const json = JSON.stringify(payload, null, 2);
+    warnIfLarge(path, json);
+    return json;
+  }, msg);
+}
+async function deleteDataFile(path, msg) { return await BACKEND.deleteFile(path, msg); }
+function publicBase() { return BACKEND.publicBase(); }
+function siteBase() { return BACKEND.siteBase(); }
+
+// 旧名（これまでのコンソール作業の手順書がそのまま動くように残す）
+async function ghWrite(path, content, msg, mergeFn) { return await writeJsonFile(path, content, msg, mergeFn); }
+async function ghDeleteFile(path, msg) { return await deleteDataFile(path, msg); }
+async function ghRead(path) {
+  if (BACKEND !== GITHUB_BACKEND) {
+    throw new Error('ghRead は GitHub 用です。サーバー窓口では readJsonFile(path) を使ってください');
+  }
+  return await GITHUB_BACKEND._request('GET', path);
+}
+function ghDecode(b64) { return GITHUB_BACKEND._decode(b64); }
+function ghEncode(str) { return GITHUB_BACKEND._encode(str); }
+
+const base = publicBase();
 
 async function fetchJson(path) {
   const res = await fetch(base + path + '?_=' + Date.now());
@@ -186,67 +425,6 @@ function nameHash(s) {
 // ── GitHub API ──
 function loadConfig() {
   try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'); } catch { return {}; }
-}
-
-async function ghRequest(method, path, body) {
-  const cfg = loadConfig();
-  if (!cfg.gh_token) throw new Error('GitHubトークンが未設定です。monitor_index.html の ⚙️設定 で入力してください。');
-  const url = 'https://api.github.com/repos/' + cfg.gh_owner + '/' + cfg.gh_repo + '/contents/' + path;
-  const res = await fetch(url, {
-    method,
-    headers: { Authorization: 'token ' + cfg.gh_token, 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || 'HTTP ' + res.status);
-  }
-  return await res.json();
-}
-
-async function ghRead(path) { return await ghRequest('GET', path); }
-
-function ghEncode(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
-  return btoa(bin);
-}
-function ghDecode(b64) {
-  const bin = atob(b64.replace(/\n/g,''));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
-
-async function ghWrite(path, content, msg) {
-  const existing = await ghRead(path);
-  const body = {
-    message: msg,
-    content: ghEncode(JSON.stringify(content, null, 2)),
-    branch: loadConfig().gh_branch || 'main',
-  };
-  if (existing?.sha) body.sha = existing.sha;
-  try {
-    return await ghRequest('PUT', path, body);
-  } catch(e) {
-    if (e.message.includes('409')) {
-      const fresh = await ghRead(path);
-      if (fresh?.sha) body.sha = fresh.sha;
-      return await ghRequest('PUT', path, body);
-    }
-    throw e;
-  }
-}
-
-async function ghDeleteFile(path, msg) {
-  const existing = await ghRead(path);
-  if (!existing) return;
-  return await ghRequest('DELETE', path, {
-    message: msg,
-    sha: existing.sha,
-    branch: loadConfig().gh_branch || 'main',
-  });
 }
 
 // ── 管理モード切替 ──
@@ -274,9 +452,8 @@ async function deleteTournament(id, name, event) {
   btn.textContent = '削除中...'; btn.disabled = true;
   try {
     // index.json から除去
-    const indexFile = await ghRead('data/index.json');
-    if (indexFile) {
-      const index = JSON.parse(ghDecode(indexFile.content));
+    const index = await readJsonFile('data/index.json');
+    if (index) {
       index.tournaments = (index.tournaments || []).filter(t => t.id !== id);
       await ghWrite('data/index.json', index, 'Delete tournament: ' + id);
     }
@@ -305,9 +482,8 @@ async function deleteGame(tournamentId, gameId, event) {
     // 画面上のリストは games と saved_games を結合したものなので、それを書き戻すと
     // 履歴が当日分に混ざり、大会名・試合日などの項目も失われる。
     // GitHub上の実データを読み、該当の試合だけを取り除いて、他はそのまま残す。
-    const file = await ghRead('data/' + tournamentId + '.json');
-    if (!file) throw new Error('大会データが見つかりません（' + tournamentId + '）');
-    const data = JSON.parse(ghDecode(file.content));
+    const data = await readJsonFile('data/' + tournamentId + '.json');
+    if (!data) throw new Error('大会データが見つかりません（' + tournamentId + '）');
 
     const before     = (data.games || []).length + (data.saved_games || []).length;
     data.games       = (data.games       || []).filter(g => g.id !== gameId);
@@ -318,9 +494,8 @@ async function deleteGame(tournamentId, gameId, event) {
     await ghWrite('data/' + tournamentId + '.json', data, 'Delete game: ' + gameId);
 
     // index.json の game_count を更新
-    const indexFile = await ghRead('data/index.json');
-    if (indexFile) {
-      const index = JSON.parse(ghDecode(indexFile.content));
+    const index = await readJsonFile('data/index.json');
+    if (index) {
       const t = (index.tournaments || []).find(t => t.id === tournamentId);
       if (t) t.game_count = remaining;
       await ghWrite('data/index.json', index, 'Update game count: ' + tournamentId);
@@ -510,6 +685,304 @@ function buildScoreTable(g) {
     + '</table></div>';
 }
 
+// ═══════════════════════════════════════════════════
+//  スコアの手動修正（過去の試合）
+// ═══════════════════════════════════════════════════
+// 2026-12-22 新設。
+// モニター画面は当日の試合しか出さないため、後日になって古い試合の誤りに
+// 気づいたときに直す場所がなかった。ここで直せるようにする。
+//
+// 修正値は koya_game_meta（モニターと同じ保存領域）に入れる。
+// こうしないと、モニターが次に書き込んだときに元の値へ戻ってしまう。
+// あわせて公開データもその場で書き換えるので、サイトにはすぐ反映される。
+
+const GAME_META_KEY = 'koya_game_meta';
+function loadGameMeta() {
+  try { return JSON.parse(localStorage.getItem(GAME_META_KEY) || '{}'); } catch(e) { return {}; }
+}
+function saveGameMeta(m) {
+  try { localStorage.setItem(GAME_META_KEY, JSON.stringify(m)); } catch(e) { alert('手元に保存できませんでした: ' + e.message); }
+}
+function getFix(gameId) { return (loadGameMeta()[gameId] || {}).fix || null; }
+
+function normFixCell(v) {
+  let s = String(v == null ? '' : v).trim();
+  if (s === '') return '';
+  s = s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+       .replace(/[×✕✖]/g, 'X').replace(/x/g, 'X').replace(/[　\s]/g, '');
+  return s;
+}
+function isValidFixCell(s) { return s === '' || s === 'X' || /^\d{1,2}$/.test(s); }
+
+function fixInnCountH(g) {
+  const r1 = g.innings1 || [], r2 = g.innings2 || [];
+  let max = 9;
+  const len = Math.max(r1.length, r2.length);
+  for (let i = 9; i < len; i++) {
+    if ((r1[i] != null && r1[i] !== '') || (r2[i] != null && r2[i] !== '')) max = i + 1;
+  }
+  return Math.min(15, max + 3);
+}
+
+function buildFixPanelH(g) {
+  const gid = esc(g.id);
+  const tid = esc(g._tid || '');
+  const n   = fixInnCountH(g);
+  const fix = getFix(g.id);
+  const i1  = pad(g.innings1 || [], n).slice(0, n);
+  const i2  = pad(g.innings2 || [], n).slice(0, n);
+
+  const cell = (who, i, v) =>
+    '<input type="text" id="hfix-' + who + '-' + gid + '-' + i + '" value="' + esc(v == null ? '' : v) + '"'
+    + ' maxlength="2" inputmode="numeric" style="width:30px;text-align:center;padding:3px 2px;font-size:12px;'
+    + 'border:1px solid var(--border);border-radius:4px;background:#fff;">';
+
+  let head = '<tr><th style="font-size:10px;color:var(--text-dim);text-align:left;padding:2px 6px 2px 0;"></th>';
+  for (let i = 1; i <= n; i++) head += '<th style="font-size:10px;color:var(--text-dim);padding:2px;">' + i + '</th>';
+  head += '<th style="font-size:10px;color:var(--text-dim);padding:2px 2px 2px 8px;">計</th></tr>';
+
+  const line = (who, name, inns, total) => {
+    let r = '<tr><td style="font-size:11px;padding:2px 6px 2px 0;white-space:nowrap;max-width:90px;overflow:hidden;text-overflow:ellipsis;">'
+          + (esc(name) || '(未定)') + '</td>';
+    inns.forEach((v, i) => { r += '<td style="padding:2px;">' + cell(who, i, v) + '</td>'; });
+    r += '<td style="padding:2px 2px 2px 8px;">'
+      + '<input type="text" id="hfix-t' + who + '-' + gid + '" value="' + esc(total == null ? '' : total) + '"'
+      + ' maxlength="3" inputmode="numeric" style="width:36px;text-align:center;padding:3px 2px;font-size:12px;font-weight:700;'
+      + 'border:1px solid var(--border);border-radius:4px;background:#fff;"></td></tr>';
+    return r;
+  };
+
+  const fixedNote = fix
+    ? '<div style="margin-bottom:8px;padding:6px 9px;background:#e0f2fe;border:1px solid #38bdf8;border-radius:5px;font-size:11px;color:#075985;">'
+      + '✏️ この試合は手動修正中です' + (fix.at ? '（' + esc(String(fix.at).replace('T', ' ').slice(0, 16)) + '）' : '') + '。'
+      + '</div>'
+    : '';
+
+  return '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">'
+    + '<button class="copy-btn" style="margin:0;" onclick="toggleFixPanelH(this)">🛠 スコアを修正</button>'
+    + '<span style="font-size:11px;color:var(--text-dim);margin-left:8px;">高野連サイトの誤りを手で直す</span>'
+    + '<div class="hfix-panel" style="display:none;margin-top:8px;padding:10px 12px;background:#f0f9ff;'
+    + 'border:1px solid var(--border);border-radius:6px;">'
+    + fixedNote
+    + '<div style="overflow-x:auto;"><table style="border-collapse:collapse;">'
+    + '<thead>' + head + '</thead><tbody>'
+    + line('a', g.team1, i1, g.total1)
+    + line('b', g.team2, i2, g.total2)
+    + '</tbody></table></div>'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">'
+    + '<label style="font-size:11px;color:var(--text-dim);">試合状況</label>'
+    + '<input type="text" id="hfix-st-' + gid + '" value="' + esc(g.game_status || '') + '" placeholder="例：試合終了"'
+    + ' style="width:130px;padding:3px 7px;font-size:12px;border:1px solid var(--border);border-radius:4px;background:#fff;">'
+    + '<button class="copy-btn" style="margin:0;" onclick="autoSumFixH(\'' + gid + '\')">∑ 計を自動計算</button>'
+    + '</div>'
+    + '<div style="font-size:11px;color:var(--text-dim);margin-top:6px;">'
+    + '入力できるのは 数字 と X（その回の攻撃なし）と空欄だけです。'
+    + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">'
+    + '<button class="btn" style="font-size:11px;padding:4px 10px;" onclick="saveFixH(\'' + tid + '\',\'' + gid + '\')">💾 修正を保存</button>'
+    + (fix ? '<button class="copy-btn" style="margin:0;" onclick="clearFixH(\'' + tid + '\',\'' + gid + '\')">↩️ 修正を解除</button>' : '')
+    + '</div></div></div>';
+}
+
+function toggleFixPanelH(btn) {
+  const panel = btn.parentElement.querySelector('.hfix-panel');
+  if (!panel) return;
+  const open = panel.style.display === 'none';
+  panel.style.display = open ? 'block' : 'none';
+  btn.textContent = open ? '🛠 修正を閉じる' : '🛠 スコアを修正';
+}
+
+function autoSumFixH(gameId) {
+  for (const who of ['a', 'b']) {
+    let sum = 0, any = false;
+    for (let i = 0; ; i++) {
+      const el = document.getElementById('hfix-' + who + '-' + gameId + '-' + i);
+      if (!el) break;
+      const s = normFixCell(el.value);
+      el.value = s;
+      if (/^\d{1,2}$/.test(s)) { sum += parseInt(s, 10); any = true; }
+    }
+    const t = document.getElementById('hfix-t' + who + '-' + gameId);
+    if (t && any) t.value = String(sum);
+  }
+}
+
+function collectFixH(gameId) {
+  const read = (who) => {
+    const arr = [];
+    for (let i = 0; ; i++) {
+      const el = document.getElementById('hfix-' + who + '-' + gameId + '-' + i);
+      if (!el) break;
+      const s = normFixCell(el.value);
+      if (!isValidFixCell(s)) {
+        throw new Error((who === 'a' ? '先攻' : '後攻') + ' ' + (i + 1) + '回 の「' + el.value + '」は入力できません（数字・X・空欄のみ）');
+      }
+      arr.push(s);
+    }
+    while (arr.length && arr[arr.length - 1] === '') arr.pop();
+    return arr;
+  };
+  const total = (who) => {
+    const s = normFixCell(document.getElementById('hfix-t' + who + '-' + gameId)?.value || '');
+    if (!isValidFixCell(s)) throw new Error('合計の「' + s + '」は入力できません（数字・空欄のみ）');
+    return s;
+  };
+  return {
+    innings1:    read('a'),
+    innings2:    read('b'),
+    total1:      total('a'),
+    total2:      total('b'),
+    game_status: String(document.getElementById('hfix-st-' + gameId)?.value || '').trim(),
+    at:          new Date().toISOString().slice(0, 19),
+  };
+}
+
+// 公開データの中の1試合に、指定の値をあてはめる（games / saved_games の両方を探す）
+function applyToGame(data, gameId, vals) {
+  let hit = false;
+  for (const key of ['games', 'saved_games']) {
+    for (const g of (data[key] || [])) {
+      if (g.id !== gameId) continue;
+      hit = true;
+      if (vals.innings1 !== undefined) g.innings1 = vals.innings1;
+      if (vals.innings2 !== undefined) g.innings2 = vals.innings2;
+      if (vals.total1   !== undefined) g.total1   = vals.total1;
+      if (vals.total2   !== undefined) g.total2   = vals.total2;
+      if (vals.game_status !== undefined && vals.game_status !== '') g.game_status = vals.game_status;
+      if (vals.manual_fixed === false) { delete g.manual_fixed; delete g.manual_fixed_at; }
+      else { g.manual_fixed = true; g.manual_fixed_at = vals.at || ''; }
+    }
+  }
+  return hit;
+}
+
+// 画面のキャッシュを更新して、その大会グループだけ描き直す
+function refreshAfterFix(tid, gameId, vals) {
+  for (const g of (loadedGames[tid] || [])) {
+    if (g.id === gameId) applyToGame({ games: [g] }, gameId, vals);
+  }
+  const card = [...document.querySelectorAll('.tournament-card')]
+    .find(c => (c.dataset.ids || '').split(',').includes(tid));
+  if (card) {
+    const body = card.querySelector('.tournament-body');
+    if (body && body.classList.contains('open')) {
+      renderGames(body, mergeGroupGames((card.dataset.ids || '').split(',').filter(Boolean)));
+    }
+  }
+}
+
+async function saveFixH(tid, gameId) {
+  let fix;
+  try { fix = collectFixH(gameId); }
+  catch(e) { alert('⚠️ ' + e.message); return; }
+
+  if (!tid) { alert('大会IDが分かりません。'); return; }
+  const cfg = loadConfig();
+  if (!cfg.gh_token) { alert('GitHubトークンが未設定です。monitor_index.html の ⚙️設定 で入力してください。'); return; }
+
+  if (!confirm('この試合のスコアを手動修正として保存します。\n\n'
+             + '保存すると、この試合は自動取得の値に上書きされなくなります（解除するまで）。\n'
+             + 'よろしいですか？')) return;
+
+  try {
+    const path = 'data/' + tid + '.json';
+    const cur  = await readJsonFile(path);
+    if (!cur) throw new Error('大会データが見つかりません（' + tid + '）');
+
+    // 解除したときに戻せるよう、最初の1回だけ元の値を控えておく
+    const meta = loadGameMeta();
+    if (!meta[gameId]) meta[gameId] = {};
+    if (!meta[gameId].fix || !meta[gameId].fix.orig) {
+      const before = [...(cur.games || []), ...(cur.saved_games || [])].find(g => g.id === gameId);
+      if (before) {
+        fix.orig = {
+          innings1: before.innings1, innings2: before.innings2,
+          total1:   before.total1,   total2:   before.total2,
+          game_status: before.game_status,
+        };
+      }
+    } else {
+      fix.orig = meta[gameId].fix.orig;
+    }
+
+    const apply = (d) => { applyToGame(d, gameId, fix); return d; };
+    if (!applyToGame(cur, gameId, fix)) throw new Error('この試合が大会データに見つかりません（' + gameId + '）');
+
+    // 手元に保存（モニターが次に書き込んでも修正が残るように）
+    meta[gameId].fix = fix;
+    saveGameMeta(meta);
+
+    await ghWrite(path, cur, 'スコア手動修正: ' + gameId, (remote) => apply(remote));
+    refreshAfterFix(tid, gameId, fix);
+    alert('✅ 修正を保存しました。\nサイトへの反映には1〜2分かかります。');
+  } catch(e) {
+    alert('保存に失敗しました：' + e.message);
+  }
+}
+
+async function clearFixH(tid, gameId) {
+  const fix = getFix(gameId);
+  if (!fix) { alert('この試合に手動修正はありません。'); return; }
+  if (!fix.orig) {
+    alert('元の値の控えがないため、ここでは解除できません。\n'
+        + 'モニター画面（当日の試合）から解除するか、もう一度この画面で正しい値を入力し直してください。');
+    return;
+  }
+  if (!confirm('手動修正を解除し、修正前の値に戻します。\nよろしいですか？')) return;
+
+  try {
+    const path = 'data/' + tid + '.json';
+    const cur  = await readJsonFile(path);
+    if (!cur) throw new Error('大会データが見つかりません（' + tid + '）');
+    const vals = { ...fix.orig, manual_fixed: false };
+    const apply = (d) => { applyToGame(d, gameId, vals); return d; };
+    applyToGame(cur, gameId, vals);
+
+    const meta = loadGameMeta();
+    if (meta[gameId]) { delete meta[gameId].fix; saveGameMeta(meta); }
+
+    await ghWrite(path, cur, 'スコア手動修正を解除: ' + gameId, (remote) => apply(remote));
+    refreshAfterFix(tid, gameId, vals);
+    alert('✅ 修正を解除しました。');
+  } catch(e) {
+    alert('解除に失敗しました：' + e.message);
+  }
+}
+
+// ── まとめて埋め込み（その日の全試合を1つのiframeで）────────
+// 2026-12-22 追加。個別のiframeを何個も並べずに済ませるためのコード。
+function multiEmbedCodeH(tid, date, venue, label) {
+  const q = new URLSearchParams();
+  q.set('tournament', tid);
+  q.set('date', date);
+  if (venue) q.set('venue', venue);
+  const url  = base + 'score_widget.html?' + q.toString();
+  const safe = ('all_' + date + '_' + (venue || '')).replace(/[^a-zA-Z0-9_-]/g, '_');
+  return '<iframe id="ks-' + safe + '" src="' + url + '" width="100%" height="320" scrolling="no"'
+    + ' frameborder="0" style="border:none;border-radius:10px;display:block;margin-bottom:12px;"'
+    + ' loading="lazy" title="' + label + '"></iframe>\n'
+    + '<script>(function(){var f=document.getElementById(\'ks-' + safe + '\');if(!f)return;'
+    + 'window.addEventListener(\'message\',function(e){if(e.data&&e.data.type===\'koya-resize\''
+    + '&&e.source===f.contentWindow)f.style.height=e.data.height+\'px\';});})();<\/script>';
+}
+
+function toggleBulkH(btn, tid, date, label) {
+  const box = btn.closest('.date-group').querySelector('.bulk-box');
+  if (!box) return;
+  if (box.style.display === 'block') {
+    box.style.display = 'none'; btn.textContent = '🔗 この日をまとめて埋め込み'; return;
+  }
+  box.innerHTML = '<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;line-height:1.7;">'
+    + 'これを1つ貼るだけで、この日の試合がまとめて表示されます。'
+    + '日付 <b>' + esc(date) + '</b> が固定で入るので、記事の内容は後から変わりません。</div>'
+    + '<code style="display:block;background:var(--surface2);border:1px solid var(--border);border-radius:5px;'
+    + 'padding:7px 9px;font-size:10px;line-height:1.5;word-break:break-all;white-space:pre-wrap;'
+    + 'max-height:90px;overflow:auto;">' + esc(multiEmbedCodeH(tid, date, '', label)) + '</code>'
+    + '<button class="copy-btn" style="margin-top:4px;" onclick="copyCode(this)">📋 コードをコピー</button>';
+  box.style.display = 'block';
+  btn.textContent = '🔗 閉じる';
+}
+
 // 1試合分のHTMLを組み立てる
 function buildGameRow(g) {
   const tid      = g._tid || '';
@@ -553,6 +1026,7 @@ function buildGameRow(g) {
   return '<div class="game-row">'
     + '<div class="game-summary" onclick="toggleGame(this)">'
     + '<span class="g-title">⚾ ' + esc(titleStr) + '</span>'
+    + (getFix(g.id) ? '<span class="badge-fixed">✏️ 修正</span>' : '')
     + (isEnd ? '<span class="badge-end">終了</span>' : '')
     + (scoreStr ? '<span class="g-score">' + esc(scoreStr) + '</span>' : '')
     + delBtn
@@ -565,6 +1039,7 @@ function buildGameRow(g) {
     + '<code>' + esc(iframeCode) + '</code>'
     + '<button class="copy-btn" onclick="copyCode(this)">📋 コードをコピー</button>'
     + editBtn
+    + (isManual ? '' : buildFixPanelH(g))
     + '<div class="id-note">🔑 試合ID: <b>' + esc(g.id) + '</b>　大会ID: <b>' + esc(tid) + '</b></div>'
     + '</div>'
     + '</div>';
@@ -603,9 +1078,18 @@ function renderGames(body, games) {
 
   body.innerHTML = dateEntries.map(([dateKey, dateGames]) => {
     const dateLabel = dateKey ? fmtDate(dateKey) : '日付不明';
+    // この日の試合がどの大会のものか（ふつうは1つ）
+    const tids = [...new Set(dateGames.map(g => g._tid).filter(t => t && !t.startsWith('m_')))];
+    const bulkBtn = (dateKey && tids.length === 1)
+      ? '<button class="copy-btn" style="margin:0 0 0 10px;font-size:11px;padding:3px 9px;"'
+        + ' onclick="toggleBulkH(this,\'' + esc(tids[0]) + '\',\'' + esc(dateKey) + '\',\''
+        + esc(dateLabel) + ' 全試合' + '\')">🔗 この日をまとめて埋め込み</button>'
+      : '';
     return '<div class="date-group">'
       + '<div class="date-group-header">📅 ' + esc(dateLabel)
-      + '<span class="date-group-count">（' + dateGames.length + '試合）</span></div>'
+      + '<span class="date-group-count">（' + dateGames.length + '試合）</span>'
+      + bulkBtn + '</div>'
+      + '<div class="bulk-box" style="display:none;padding:8px 16px 12px;"></div>'
       + buildRegionSection(dateGames)
       + '</div>';
   }).join('');
