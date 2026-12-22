@@ -63,6 +63,12 @@
     .sch-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;}
     .sch-acts button[disabled]{opacity:.45;cursor:not-allowed;}
 
+    .sch-notice{margin:0 14px 10px;padding:8px 12px;border-radius:5px;font-size:12.5px;line-height:1.7;}
+    .sch-notice.ok{border:1px solid #9ec9b4;border-left:3px solid var(--win);background:#f0faf5;color:#15603f;}
+    .sch-notice.warn{border:1px solid #f0c000;border-left:3px solid #f0c000;background:#fffbe6;color:#6b4e00;}
+    .sch-notice button{font-size:11.5px;padding:3px 9px;border-radius:4px;cursor:pointer;font-family:inherit;
+      border:1px solid #d9ae00;background:#f0c000;color:#3d2c00;font-weight:700;margin-left:6px;}
+
     /* ── 点検アラート ── */
     .chk-alert{margin:0 14px 10px;padding:10px 12px;border:1px solid #e0a0a0;border-left:3px solid #dc2626;
       border-radius:5px;background:#fff5f5;color:#7a1f1f;font-size:12.5px;line-height:1.7;}
@@ -345,6 +351,7 @@
     </div>
   </div>
   <div id="sesIdWarn" class="ses-warn" style="display:none;"></div>
+  <div id="schedNotice" class="sch-notice" style="display:none;"></div>
   <div id="checkAlert" class="chk-alert" style="display:none;"></div>
 </div>
 
@@ -371,7 +378,7 @@
 //  定数
 // ═══════════════════════════════════════════════════
 // このファイルの版。Console から作業するときに、新しい版が読み込まれているかの確認に使う
-const APP_VERSION = '2026-12-22e';
+const APP_VERSION = '2026-12-22f';
 const BASE_URL    = 'http://www.hyogo-koyaren.or.jp';
 const INDEX_URL   = BASE_URL + '/taikai/result.php';
 const CONFIG_KEY    = 'koya_config';
@@ -1221,9 +1228,14 @@ function parseScorePage(html, region, round, url) {
 function normTeam(s) { return String(s ?? '').replace(/[\s　]/g, ''); }
 
 function scoreSnapshot(g) {
+  // 日程でチーム名をこちらの表記に置き換えたあとも、枠の指紋は
+  // 高野連サイトの表記のまま計算する（src_* がそれ）。
+  // そうしないと、置き換えの前後で指紋が変わり「前回の試合の残り」の
+  // 判定が効かなくなる。
   return JSON.stringify({
     innings1: g.innings1, innings2: g.innings2, total1: g.total1, total2: g.total2,
-    team1: normTeam(g.team1), team2: normTeam(g.team2),
+    team1: normTeam(g.src_team1 != null ? g.src_team1 : g.team1),
+    team2: normTeam(g.src_team2 != null ? g.src_team2 : g.team2),
   });
 }
 
@@ -1308,6 +1320,93 @@ function restampSlotSeen(fromDate, toDate) {
 // ═══════════════════════════════════════════════════
 //  Fetch & Update（クロール→GitHub書き込み）
 // ═══════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
+//  日程との突き合わせ
+// ═══════════════════════════════════════════════════
+// 2026-12-22 新設。
+// 登録した日程を「正」として、取得した内容が今日の試合かどうかを決める。
+//   日程に その日・その対戦 がある → 今日の試合。球場・回戦・開始時刻も日程から取る
+//   日程に無い                     → 何が書いてあろうと前回の残り。取り込まない
+//
+// 高野連サイトの「会場」は球場名ではなく速報の枠（チャンネル）で、
+// 日によって別の球場に割り当てられる（2026夏に「春日/城山」の枠で
+// 三田の試合を流していた実例あり）。だから球場では照合せず、
+// 日付とチーム名の組み合わせで照合する。
+//
+// 安全装置
+//   ・日程が未登録、または対照表を読めない → 判定を使わず、従来どおり動く
+//   ・「近畿／全国大会等」「軟式」は別の大会なので、この判定の対象外
+//   ・設定で判定そのものを止められる（koya_sched_off）
+
+const SCHED_OFF_KEY = 'koya_sched_off';
+let _schedIndex = null;     // { tid, date, byPair:{}, entries:[], ready:bool, reason:'' }
+
+function scheduleJudgeEnabled() {
+  try { return localStorage.getItem(SCHED_OFF_KEY) !== '1'; } catch(e) { return true; }
+}
+function setScheduleJudge(on) {
+  try { localStorage.setItem(SCHED_OFF_KEY, on ? '0' : '1'); } catch(e) {}
+  console.log('日程による判定を' + (on ? '使います' : '止めました') + '。画面を再読み込みしてください。');
+  render();
+}
+// 別の大会の枠（兵庫大会の日程には載らない）
+function isOffTournamentRegion(region) {
+  const r = normTeam(region);
+  return r.includes('近畿') || r.includes('全国') || r.includes('軟式');
+}
+function pairKey(a, b) { return [normTeam(a), normTeam(b)].sort().join('\u0001'); }
+
+// その日の日程を読み込んで索引をつくる。クロールのたびに呼ぶ
+async function buildScheduleIndex(tid, date) {
+  if (_schedIndex && _schedIndex.tid === tid && _schedIndex.date === date) return _schedIndex;
+  const idx = { tid, date, byPair: {}, entries: [], ready: false, reason: '' };
+  if (!scheduleJudgeEnabled()) { idx.reason = 'off'; _schedIndex = idx; return idx; }
+  if (!tid || !date)           { idx.reason = 'no-session'; _schedIndex = idx; return idx; }
+
+  const mst = await loadTeamMaster();
+  if (!mst) { idx.reason = 'no-master'; _schedIndex = idx; return idx; }
+  idx.master = mst;
+
+  let data = null;
+  try { data = await readJsonFile('data/' + tid + '_schedule.json'); } catch(e) {}
+  if (!data) {
+    try { const c = JSON.parse(localStorage.getItem(SCHEDULE_CACHE_KEY) || 'null');
+          if (c && c.tournament_id === tid) data = c; } catch(e) {}
+  }
+  if (!data || !(data.games || []).length) { idx.reason = 'no-schedule'; _schedIndex = idx; return idx; }
+
+  idx.entries = (data.games || []).filter(g => g.date === date);
+  for (const e of idx.entries) idx.byPair[pairKey(e.team1, e.team2)] = e;
+  idx.ready  = true;
+  idx.reason = idx.entries.length ? '' : 'no-games-today';
+  _schedIndex = idx;
+  return idx;
+}
+
+// 取得した1試合を、日程の1件に対応づける。見つからなければ null
+function matchToSchedule(game, idx) {
+  if (!idx || !idx.ready || !idx.entries.length) return null;
+  const r1 = resolveTeamName(game.team1, idx.master);
+  const r2 = resolveTeamName(game.team2, idx.master);
+  if (r1.ok === false || r2.ok === false) return null;   // 対照表に無い名前は照合できない
+  return idx.byPair[pairKey(r1.name, r2.name)] || null;
+}
+
+// 日程の内容を試合に反映する（球場・回戦・開始予定・チーム名はこちらの表記に）
+function applyScheduleToGame(game, ent) {
+  game.src_team1 = game.team1;          // 判定用の指紋は高野連の表記のまま使う
+  game.src_team2 = game.team2;
+  game.src_venue = game.venue;
+  game.team1     = ent.team1;
+  game.team2     = ent.team2;
+  game.venue     = ent.venue;
+  game.round_name  = ent.round || '';
+  game.start_time  = ent.time  || '';
+  game.venue_slot  = ent.slot  || '';
+  game.from_schedule = true;
+  return game;
+}
+
 async function fetchAndUpdate() {
   const now     = new Date().toISOString().slice(0, 19);
   // 画面の試合日と保存されている試合日がずれていたら、画面の値に合わせる。
@@ -1357,6 +1456,8 @@ async function fetchAndUpdate() {
   const emptyLinks   = [];   // 取得はできたが中身が空だった枠（深夜の表示切替など）
   const skippedLinks = [];   // 終了済みのため取得を省いた枠
   const staleLinks   = [];   // 内容が前回の試合日のままだった枠（今日はまだ試合なし）
+  const offSchedLinks = [];  // 日程に無かった枠（＝今日の試合ではない）
+  const matchedIds    = new Set();   // 日程のうち、実際に取得できたもの
   const slotSeen     = loadSlotSeen();
   let slotSeenDirty  = false;
   const todayDate    = session.game_date || '';
@@ -1369,6 +1470,11 @@ async function fetchAndUpdate() {
     const k = slotKeyOf(g.region, g.round, g.url);
     (prevBySlot[k] = prevBySlot[k] || []).push({ date: g.game_date, sig: slotSignature(g) });
   }
+  // 登録した日程を読み込む。これが「いつの試合か」の正になる。
+  // 読めないとき（未登録・対照表なし・判定を止めている）は、
+  // これまでどおり内容の照合だけで判断する。
+  const schedIdx = await buildScheduleIndex(tournamentId, session.game_date || '');
+
   let requested = false;
   for (const link of links) {
     // 終了した試合は内容が変わらないので、その日のうちは取得し直さない。
@@ -1402,10 +1508,21 @@ async function fetchAndUpdate() {
           staleLinks.push(link);
           continue;
         }
+        // ── 日程との突き合わせ ──
+        // 日程に載っていない内容は、何が書いてあろうと今日の試合ではない。
+        // 「近畿／全国大会等」「軟式」は別の大会なので対象外。
+        let schedEnt = null;
+        if (schedIdx.ready && !isOffTournamentRegion(link.region)) {
+          schedEnt = matchToSchedule(game, schedIdx);
+          if (!schedEnt) { offSchedLinks.push(link); continue; }
+          matchedIds.add(schedEnt.date + '|' + pairKey(schedEnt.team1, schedEnt.team2));
+        }
+
         if (!seen || seen.sig !== sSig || seen.date !== todayDate) {
           slotSeen[sKey] = { sig: sSig, date: todayDate };
           slotSeenDirty = true;
         }
+        if (schedEnt) applyScheduleToGame(game, schedEnt);
         game.game_date       = session.game_date       || '';
         game.game_date_label = session.game_date_label || '';
         // 大会名も試合そのものに持たせる。こうしておくと、日をまたいで履歴に
@@ -1435,13 +1552,21 @@ async function fetchAndUpdate() {
     stale:   staleLinks.length,    // 内容が前回の試合日のままだった枠
     carried: 0,   // 失敗・空だった枠のうち前回値を引き継げた数（このあと確定する）
     failed:  failedLinks.map(l => l.region + ' ' + l.round),
+    // 日程による判定の結果
+    sched:      schedIdx.ready ? 'on' : (schedIdx.reason || 'off'),
+    offSched:   offSchedLinks.length,
+    schedTotal: schedIdx.entries.length,
+    pending:    schedIdx.ready
+      ? schedIdx.entries.filter(e => !matchedIds.has(e.date + '|' + pairKey(e.team1, e.team2)))
+          .map(e => e.venue + ' ' + (e.slot || '') + ' ' + e.team1 + ' vs ' + e.team2)
+      : [],
   };
   // 実際に取得を試みた件数（スキップ分を除く）
   const attempted = links.length - skippedLinks.length;
   if (slotSeenDirty) saveSlotSeen(slotSeen);
   // 取れた枠がすべて前回の試合日のままなら、今日はまだ試合が始まっていない
   // → 取得間隔を広げて様子を見る（試合が現れれば自動で通常間隔に戻る）
-  noGameMode = newGames.length === 0 && staleLinks.length > 0;
+  noGameMode = newGames.length === 0 && (staleLinks.length > 0 || offSchedLinks.length > 0);
 
   // 取得を試みたのに1件も取れなかった場合 → 中継やネットワークの不調
   // この場合は既存データを保持し、次のクロールに期待する
@@ -2987,6 +3112,34 @@ function runChecks(games) {
 }
 
 // ── 画面の一番上に出す ──
+// 日程による判定がいま効いているかを知らせる
+function renderSchedNotice(st) {
+  const box = document.getElementById('schedNotice');
+  if (!box) return;
+  const mode = st && st.sched;
+  if (mode === 'on') {
+    const pend = (st.pending || []).length;
+    box.className = 'sch-notice ok';
+    box.innerHTML = '📅 日程で判定しています（この大会のこの日 ' + (st.schedTotal || 0) + '試合）'
+      + (pend ? '　<b>未着 ' + pend + '件</b>' : '　すべて取得済み')
+      + (st.offSched ? '　／　日程に無かった枠 ' + st.offSched + '件は取り込んでいません' : '');
+    box.style.display = '';
+    return;
+  }
+  const msg = {
+    'no-schedule':   'この大会の日程が登録されていません。日付の判定は<b>推測</b>で行っています。',
+    'no-games-today':'登録した日程に、今日の試合がありません。日付の判定は<b>推測</b>で行っています。',
+    'no-master':     '対照表（team_master.json）を読めません。日付の判定は<b>推測</b>で行っています。',
+    'off':           '日程による判定を止めています。日付の判定は<b>推測</b>で行っています。',
+    'no-session':    '大会IDか試合日が未設定です。',
+  }[mode];
+  if (!msg) { box.style.display = 'none'; return; }
+  box.className = 'sch-notice warn';
+  box.innerHTML = '📅 ' + msg
+    + ' <button onclick="toggleSchedulePanel()">日程を登録する</button>';
+  box.style.display = '';
+}
+
 function renderCheckAlert(games) {
   const box = document.getElementById('checkAlert');
   if (!box) return;
@@ -3079,6 +3232,7 @@ function render() {
   const session = loadSession();
   // メタ情報（チーム名・ヘッダー情報）を適用してから描画
   const games   = enrichGamesWithMeta(d.games || [], session);
+  renderSchedNotice(d.fetch_stats);
   // 点検は当日分と履歴の両方を見る（日付をまたいだ重複は履歴側にある）
   renderCheckAlert([...games, ...enrichGamesWithMeta(d.saved_games || [], session)]);
   const ok    = d.crawl_status !== 'error';
@@ -3101,13 +3255,18 @@ function render() {
         + (st.ng      > 0 ? '／' + st.ng      + '件失敗' : '')
         + (st.empty   > 0 ? '／' + st.empty   + '件は空' : '')
         + (st.carried > 0 ? '（' + st.carried + '件は前回値を表示）' : '');
-      const dupes = st.dupes || [];
+      const dupes   = st.dupes   || [];
+      const pending = st.pending || [];
+      if (st.offSched > 0) fsEl.textContent += '・' + st.offSched + '件は日程に無し';
+      if (st.sched === 'on' && pending.length) fsEl.textContent += '・未着 ' + pending.length + '件';
       if (dupes.length) fsEl.textContent += '／⚠️ 日付重複 ' + dupes.length + '件';
       fsEl.className = 'fetch-stats' + (st.ng > 0 || dupes.length ? ' warn' : '');
       fsEl.title     = [
         st.ng > 0      ? '失敗: ' + (st.failed || []).join('、') : '',
         st.skipped > 0 ? 'スキップ: 終了済みのため取得を省いた枠（' + st.skipped + '件）' : '',
         st.stale > 0   ? '前回の試合日のまま: 元サイトが未更新のため今日の試合として登録していない枠（' + st.stale + '件）' : '',
+        st.offSched>0  ? '日程に無し: 登録した日程に載っていないため今日の試合として登録していない枠（' + st.offSched + '件）' : '',
+        pending.length ? '未着（日程にあるが、まだ出てきていない試合）:\n  ' + pending.join('\n  ') : '',
         dupes.length   ? '同じ内容の試合が別の日付にもあります（要確認）:\n  ' + dupes.join('\n  ') : '',
       ].filter(Boolean).join('\n');
     } else {
