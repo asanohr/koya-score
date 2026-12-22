@@ -41,6 +41,47 @@
     .ses-warn button{font-size:11.5px;padding:4px 10px;border-radius:4px;cursor:pointer;font-family:inherit;
       border:1px solid #d9ae00;background:#fff;color:#6b4e00;}
     .ses-warn button.primary{background:#f0c000;border-color:#d9ae00;color:#3d2c00;font-weight:700;}
+    /* ── 日程の取り込み ── */
+    .sch-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+    .sch-row label{font-size:12px;color:var(--text-dim);}
+    #schedText{width:100%;min-height:150px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+      font-size:12px;line-height:1.6;padding:8px 10px;border:1px solid var(--border);border-radius:5px;
+      background:var(--surface);color:var(--text);resize:vertical;}
+    .sch-sum{font-size:13px;margin:10px 0 6px;}
+    .sch-msg{font-size:11.5px;color:var(--text-dim);margin:6px 0;}
+    .sch-msg.warn{color:#856404;background:#fff3cd;border:1px solid #ffc107;border-radius:5px;padding:7px 10px;}
+    .sch-prob{max-height:150px;overflow:auto;border:1px solid var(--border);border-radius:5px;
+      padding:7px 10px;font-size:11.5px;line-height:1.7;background:var(--surface);margin-bottom:8px;}
+    .sch-prob .err{color:#dc2626;}
+    .sch-prob .warn{color:#8c6410;}
+    .sch-tbl{max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:5px;background:var(--surface);}
+    .sch-tbl table{border-collapse:collapse;width:100%;font-size:12px;}
+    .sch-tbl th{position:sticky;top:0;background:var(--surface2);padding:5px 8px;text-align:left;
+      border-bottom:1px solid var(--border);white-space:nowrap;font-size:11px;color:var(--text-dim);}
+    .sch-tbl td{padding:4px 8px;border-bottom:1px solid var(--border);white-space:nowrap;}
+    .sch-tbl td.ng{background:#fde8e8;color:#dc2626;font-weight:700;}
+    .sch-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;}
+    .sch-acts button[disabled]{opacity:.45;cursor:not-allowed;}
+
+    /* ── 点検アラート ── */
+    .chk-alert{margin:0 14px 10px;padding:10px 12px;border:1px solid #e0a0a0;border-left:3px solid #dc2626;
+      border-radius:5px;background:#fff5f5;color:#7a1f1f;font-size:12.5px;line-height:1.7;}
+    .chk-head{font-weight:700;margin-bottom:7px;font-size:13px;}
+    .chk-item{border-top:1px solid #f0d0d0;padding:8px 0 6px;}
+    .chk-item:first-of-type{border-top:none;padding-top:2px;}
+    .chk-item.note{color:#6b4e00;}
+    .chk-t{font-weight:700;}
+    .chk-t::before{content:'⚠️ ';}
+    .chk-item.note .chk-t::before{content:'🔎 ';}
+    .chk-b{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;margin-top:2px;
+      word-break:break-all;}
+    .chk-w{color:#8a5a5a;font-size:11.5px;margin-top:2px;}
+    .chk-item.note .chk-w{color:#8a7340;}
+    .chk-a{margin-top:6px;display:flex;gap:7px;flex-wrap:wrap;}
+    .chk-a button{font-size:11.5px;padding:4px 10px;border-radius:4px;cursor:pointer;font-family:inherit;
+      border:1px solid #dc2626;background:#dc2626;color:#fff;font-weight:700;}
+    .chk-a button.ghost{background:#fff;color:#7a1f1f;border-color:#e0a0a0;font-weight:400;}
+    .chk-foot{margin-top:8px;padding-top:6px;border-top:1px solid #f0d0d0;font-size:11px;color:#8a5a5a;}
     .fetch-stats{font-size:12px;color:var(--text-dim);margin-left:8px;white-space:nowrap;}
     .fetch-stats.warn{color:#dc2626;font-weight:600;}
     .spinner{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;}
@@ -205,11 +246,38 @@
     <div class="sep"></div>
     <button class="btn sub" onclick="toggleAll(true)">全スコアを開く</button>
     <button class="btn sub" onclick="toggleAll(false)">全スコアを閉じる</button>
+    <button class="btn sub" onclick="toggleSchedulePanel()">📅 日程を登録</button>
     <button class="btn sub" onclick="toggleBulkEmbed()">🔗 まとめて埋め込み</button>
     <button class="btn sub" onclick="openHistory()">📋 過去のスコア一覧</button>
     <button class="btn sub" onclick="toggleSettings()">⚙️ 設定</button>
   </div>
 </header>
+
+<!-- 日程の取り込み -->
+<div class="panel" id="schedPanelWrap" style="display:none;">
+  <div class="panel-inner">
+    <h2>日程を登録</h2>
+    <div class="sch-msg">
+      編集側で作っている日程テキストを、そのまま貼り付けてください。
+      ここで登録した日程が「いつの試合か」の正になります。
+      高野連サイトは日付を出さないため、これが無いと取り違いを推測で防ぐしかありません。
+    </div>
+    <div id="schedSaved" class="sch-msg"></div>
+    <div class="sch-row">
+      <label>西暦</label>
+      <input type="number" id="schedYear" style="width:90px;" placeholder="2027">
+      <span style="font-size:11.5px;color:var(--text-dim);">
+        日程テキストに年が入っていないため、ここで指定します（大会IDから推測して入れてあります）。
+      </span>
+    </div>
+    <textarea id="schedText" placeholder="【７月１２日】&#10;&#10;▽２回戦&#10;&#10;＜明石トーカロ＞&#10;９：００　明石商 ー 淡路三原&#10;１１：３０　尼崎稲園 ー 関学"></textarea>
+    <div class="sch-acts">
+      <button class="btn" onclick="analyzeSchedule()">🔍 解析して確認する</button>
+      <span style="font-size:11.5px;color:var(--text-dim);">まず内容を確かめます。この時点では保存しません。</span>
+    </div>
+    <div id="schedResult"></div>
+  </div>
+</div>
 
 <!-- まとめて埋め込み -->
 <div class="panel" id="bulkEmbedPanelWrap" style="display:none;">
@@ -277,6 +345,7 @@
     </div>
   </div>
   <div id="sesIdWarn" class="ses-warn" style="display:none;"></div>
+  <div id="checkAlert" class="chk-alert" style="display:none;"></div>
 </div>
 
 <main id="mainContent">
@@ -302,7 +371,7 @@
 //  定数
 // ═══════════════════════════════════════════════════
 // このファイルの版。Console から作業するときに、新しい版が読み込まれているかの確認に使う
-const APP_VERSION = '2026-12-22c';
+const APP_VERSION = '2026-12-22e';
 const BASE_URL    = 'http://www.hyogo-koyaren.or.jp';
 const INDEX_URL   = BASE_URL + '/taikai/result.php';
 const CONFIG_KEY    = 'koya_config';
@@ -2056,6 +2125,311 @@ function multiEmbedCode(tid, date, venue, label) {
     + '&&e.source===f.contentWindow)f.style.height=e.data.height+\'px\';});})();<\/script>';
 }
 
+// ═══════════════════════════════════════════════════
+//  日程の取り込み
+// ═══════════════════════════════════════════════════
+// 2026-12-22 新設。
+// 高野連サイトは日付も更新時刻も出さず、前回の試合が次の試合日まで
+// 残り続ける。サイトの中身だけを見ているかぎり「いつの試合か」は
+// 推測にしかならない。
+// そこで、編集側が作っている日程テキストを取り込み、これを正とする。
+//
+// この段階でやるのは「取り込んで保存するところまで」。
+// クロールとの突き合わせは次の段階で入れる。
+//
+// 保存先 data/{大会ID}_schedule.json（公開データ側。PCを変えても残る）
+
+const SCHEDULE_CACHE_KEY = 'koya_schedule_cache';
+const TEAM_MASTER_PATH   = 'team_master.json';
+let _teamMaster = null;      // 対照表（読み込んだら持っておく）
+let _schedParsed = null;     // 直前の解析結果
+
+// 全角の数字と「：」を半角にする。チーム名・球場名には使わないこと
+// （Ｇ７スタジアム神戸 の「７」を壊してしまうため）
+function z2hNum(s) {
+  return String(s ?? '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+                        .replace(/：/g, ':');
+}
+function stripTags(s) { return String(s ?? '').replace(/<[^>]*>/g, ''); }
+
+// ── 対照表 ──
+async function loadTeamMaster(force) {
+  if (_teamMaster && !force) return _teamMaster;
+  try {
+    const res = await fetch(publicBase() + TEAM_MASTER_PATH + '?_=' + Math.floor(Date.now() / 60000));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const m = await res.json();
+    const t = {}, v = {};
+    for (const x of (m.teams || [])) {
+      t[normTeam(x.name)] = x.name;
+      for (const a of (x.koyaren || [])) t[normTeam(a)] = x.name;
+    }
+    for (const name of (m.venues || [])) v[normTeam(name)] = name;
+    for (const name of Object.keys(m.venue_koyaren || {})) {
+      v[normTeam(name)] = name;
+      for (const a of (m.venue_koyaren[name] || [])) v[normTeam(a)] = name;
+    }
+    _teamMaster = { teams: t, venues: v, raw: m };
+    return _teamMaster;
+  } catch(e) {
+    console.warn('対照表を読めませんでした:', e);
+    return null;
+  }
+}
+// 連合チーム（「・」区切り）は構成校がすべて登録されていればよしとする
+function resolveTeamName(name, mst) {
+  if (!mst) return { ok: null, name };               // 対照表が無い＝検証できない
+  const hit = mst.teams[normTeam(name)];
+  if (hit) return { ok: true, name: hit };
+  if (String(name).includes('・')) {
+    const parts = String(name).split('・').map(s => s.trim()).filter(Boolean);
+    const bad = parts.filter(p => !mst.teams[normTeam(p)]);
+    if (!bad.length) return { ok: true, name: parts.map(p => mst.teams[normTeam(p)]).join('・'), union: true };
+    return { ok: false, name, missing: bad };
+  }
+  return { ok: false, name };
+}
+function resolveVenueName(name, mst) {
+  if (!mst) return { ok: null, name };
+  const hit = mst.venues[normTeam(name)];
+  return hit ? { ok: true, name: hit } : { ok: false, name };
+}
+// 「2、3回戦」「以下1、2回戦」のように1つに決まらない書き方かどうか
+function roundIsVague(r) {
+  const s = String(r || '');
+  return !s || s.includes('、') || s.includes('以下') || s.includes('，');
+}
+
+// ── 解析 ──
+// 戻り値 { games: [...], problems: [...] }
+function parseScheduleText(text, year) {
+  const games = [], problems = [];
+  const RE_DATE  = /^\s*【\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*】/;
+  const RE_ROUND = /^\s*▽\s*(.+?)\s*$/;
+  const RE_VENUE = /^\s*＜\s*(.+?)\s*＞/;
+  const RE_GAME  = /(\d{1,2})\s*:\s*(\d{2})\s*(.+?)\s*[ー－−‐—–-]\s*(.+?)\s*$/;
+
+  let date = null, round = '', venue = null;
+  const lines = String(text || '').replace(/<br\s*\/?>/gi, '\n').split(/\r?\n/);
+
+  lines.forEach((raw, i) => {
+    const lineno = i + 1;
+    let part = stripTags(raw).replace(/\u3000/g, ' ').trim();
+    if (!part) return;
+
+    let m = z2hNum(part).match(RE_DATE);
+    if (m) {
+      date  = year + '-' + String(+m[1]).padStart(2, '0') + '-' + String(+m[2]).padStart(2, '0');
+      round = ''; venue = null;
+      const rest = z2hNum(part).slice(m[0].length).trim();
+      if (!rest) return;
+      part = rest;
+    }
+    m = part.match(RE_ROUND);
+    if (m) { round = m[1].trim(); return; }
+
+    m = part.match(RE_VENUE);
+    if (m) {
+      venue = m[1].trim();
+      const rest = part.slice(m[0].length).trim();
+      if (!rest) return;
+      part = rest;
+    }
+
+    m = z2hNum(part).match(RE_GAME);
+    if (!m) { problems.push({ level: 'err', line: lineno, msg: '読み取れない行', text: part }); return; }
+    if (!date)  { problems.push({ level: 'err', line: lineno, msg: '日付より前に試合が出てきました', text: part }); return; }
+    if (!venue) { problems.push({ level: 'err', line: lineno, msg: '球場より前に試合が出てきました', text: part }); return; }
+
+    let t1 = m[3].trim(), t2 = m[4].trim(), note = '';
+    const nm = t2.match(/（(.+?)）\s*$/);
+    if (nm) { note = nm[1]; t2 = t2.slice(0, nm.index).trim(); }
+    const nm1 = t1.match(/（(.+?)）\s*$/);
+    if (nm1) { note = note || nm1[1]; t1 = t1.slice(0, nm1.index).trim(); }
+
+    games.push({ date, round, venue, time: String(+m[1]).padStart(2, '0') + ':' + m[2],
+                 team1: t1, team2: t2, note, line: lineno });
+  });
+
+  // 同じ日・同じ球場の中で、時刻の早い順に第N試合を振る
+  const byKey = {};
+  for (const g of games) {
+    const k = g.date + '\u0001' + g.venue;
+    (byKey[k] = byKey[k] || []).push(g);
+  }
+  for (const k of Object.keys(byKey)) {
+    byKey[k].sort((a, b) => a.time.localeCompare(b.time))
+            .forEach((g, i) => { g.slot = '第' + (i + 1) + '試合'; });
+  }
+  games.sort((a, b) => a.date.localeCompare(b.date) || a.venue.localeCompare(b.venue) || a.time.localeCompare(b.time));
+  return { games, problems };
+}
+
+// 解析結果に対照表をあてて、問題を洗い出す
+function checkSchedule(parsed, mst) {
+  const problems = [...parsed.problems];
+  const unknownTeams = new Set(), unknownVenues = new Set(), vagueDates = new Set();
+  for (const g of parsed.games) {
+    const v = resolveVenueName(g.venue, mst);
+    g._venue = v.name; g._venueOk = v.ok;
+    if (v.ok === false) unknownVenues.add(g.venue);
+    for (const k of ['team1', 'team2']) {
+      const r = resolveTeamName(g[k], mst);
+      g['_' + k] = r.name; g['_' + k + 'Ok'] = r.ok;
+      if (r.ok === false) unknownTeams.add(g[k] + (r.missing ? '（' + r.missing.join('・') + ' が未登録）' : ''));
+    }
+    if (roundIsVague(g.round)) vagueDates.add(g.date + '「' + (g.round || '記載なし') + '」');
+  }
+  for (const t of unknownTeams) problems.push({ level: 'err', msg: '対照表にないチーム名', text: t });
+  for (const v of unknownVenues) problems.push({ level: 'err', msg: '対照表にない球場名', text: v });
+  for (const d of vagueDates) problems.push({ level: 'warn', msg: '回戦が1つに決まりません', text: d });
+  // 同じ日・同じ球場・同じ時刻が重なっていないか
+  const seen = {};
+  for (const g of parsed.games) {
+    const k = g.date + '|' + g.venue + '|' + g.time;
+    if (seen[k]) problems.push({ level: 'warn', msg: '同じ日・球場・時刻に2試合あります',
+                                 text: g.date + ' ' + g.venue + ' ' + g.time });
+    seen[k] = true;
+  }
+  return problems;
+}
+
+// ── 画面 ──
+function toggleSchedulePanel() {
+  const wrap = document.getElementById('schedPanelWrap');
+  if (!wrap) return;
+  if (wrap.style.display === 'block') { wrap.style.display = 'none'; return; }
+  const ses = loadSession();
+  const y = (String(ses.tournament_id || '').match(/(20\d{2})/) || [])[1]
+         || String(new Date().getFullYear());
+  const yi = document.getElementById('schedYear');
+  if (yi && !yi.value) yi.value = y;
+  renderSchedSaved();
+  wrap.style.display = 'block';
+}
+
+async function analyzeSchedule() {
+  const ta = document.getElementById('schedText');
+  const yi = document.getElementById('schedYear');
+  const out = document.getElementById('schedResult');
+  const year = parseInt(yi?.value, 10);
+  if (!ta || !out) return;
+  if (!year || year < 2000 || year > 2100) { alert('年を西暦4桁で入れてください'); return; }
+  if (!ta.value.trim()) { alert('日程テキストを貼り付けてください'); return; }
+
+  out.innerHTML = '<div style="color:var(--text-dim);font-size:13px;">解析中...</div>';
+  const mst = await loadTeamMaster();
+  const parsed = parseScheduleText(ta.value, year);
+  const problems = checkSchedule(parsed, mst);
+  _schedParsed = { year, games: parsed.games, problems };
+
+  const errs  = problems.filter(p => p.level === 'err');
+  const warns = problems.filter(p => p.level === 'warn');
+  const dates = [...new Set(parsed.games.map(g => g.date))].sort();
+
+  let h = '';
+  if (!mst) {
+    h += '<div class="sch-msg warn">⚠️ 対照表（' + esc(TEAM_MASTER_PATH) + '）を読めませんでした。'
+      + 'チーム名・球場名の確認なしで進みます。公開先にこのファイルを置いてください。</div>';
+  }
+  h += '<div class="sch-sum"><b>' + parsed.games.length + '試合</b>／'
+     + dates.length + '日分'
+     + (dates.length ? '（' + esc(dates[0]) + ' 〜 ' + esc(dates[dates.length - 1]) + '）' : '')
+     + '　<span style="color:' + (errs.length ? '#dc2626' : 'var(--win)') + ';">'
+     + (errs.length ? '要修正 ' + errs.length + '件' : '問題なし') + '</span>'
+     + (warns.length ? '　<span style="color:#8c6410;">注意 ' + warns.length + '件</span>' : '')
+     + '</div>';
+
+  if (problems.length) {
+    h += '<div class="sch-prob">' + problems.slice(0, 40).map(p =>
+      '<div class="' + p.level + '">' + (p.level === 'err' ? '✗ ' : '△ ')
+      + esc(p.msg) + (p.line ? '（' + p.line + '行目）' : '') + '：' + esc(p.text) + '</div>').join('')
+      + (problems.length > 40 ? '<div>…ほか ' + (problems.length - 40) + '件</div>' : '')
+      + '</div>';
+  }
+
+  if (parsed.games.length) {
+    const rows = parsed.games.slice(0, 200).map(g => {
+      const bad = (x) => x === false ? ' class="ng"' : '';
+      return '<tr><td>' + esc(g.date) + '</td><td>' + esc(g.round || '―') + '</td>'
+        + '<td' + bad(g._venueOk) + '>' + esc(g._venue || g.venue) + '</td>'
+        + '<td>' + esc(g.time) + '</td><td>' + esc(g.slot) + '</td>'
+        + '<td' + bad(g._team1Ok) + '>' + esc(g._team1 || g.team1) + '</td>'
+        + '<td' + bad(g._team2Ok) + '>' + esc(g._team2 || g.team2) + '</td>'
+        + '<td>' + esc(g.note) + '</td></tr>';
+    }).join('');
+    h += '<div class="sch-tbl"><table><thead><tr>'
+      + '<th>試合日</th><th>回戦</th><th>球場</th><th>時刻</th><th>何試合目</th>'
+      + '<th>先攻</th><th>後攻</th><th>備考</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + (parsed.games.length > 200 ? '<div class="sch-msg">先頭200件だけ表示しています。</div>' : '');
+  }
+
+  h += '<div class="sch-acts">'
+    + '<button class="btn" id="schedSaveBtn" onclick="saveSchedule()"'
+    + (errs.length ? ' disabled title="要修正をなくしてから保存できます"' : '') + '>💾 この日程を保存</button>'
+    + '<span style="font-size:11.5px;color:var(--text-dim);">'
+    + (errs.length ? '要修正が残っています。対照表に足すか、テキストを直してください。'
+                   : '保存すると、この大会の日程を丸ごと置き換えます。')
+    + '</span></div>';
+  out.innerHTML = h;
+}
+
+async function saveSchedule() {
+  if (!_schedParsed || !_schedParsed.games.length) { alert('先に解析してください'); return; }
+  if (_schedParsed.problems.some(p => p.level === 'err')) { alert('要修正が残っています'); return; }
+  const ses = loadSession();
+  const tid = ses.tournament_id;
+  if (!tid) { alert('大会IDが未設定です（セッション欄）'); return; }
+  const dates = [...new Set(_schedParsed.games.map(g => g.date))].sort();
+  if (!confirm('大会「' + (ses.tournament_name || tid) + '」の日程を保存します。\n\n'
+             + _schedParsed.games.length + '試合（' + dates[0] + ' 〜 ' + dates[dates.length - 1] + '）\n\n'
+             + 'この大会のこれまでの日程は、丸ごと置き換わります。よろしいですか？')) return;
+
+  const btn = document.getElementById('schedSaveBtn');
+  const orig = btn?.textContent || '';
+  if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+  const payload = {
+    format: 'koya-schedule', version: 1,
+    tournament_id: tid,
+    tournament_name: ses.tournament_name || '',
+    year: _schedParsed.year,
+    updated: new Date().toISOString().slice(0, 19),
+    games: _schedParsed.games.map(g => ({
+      date: g.date, round: g.round, venue: g._venue || g.venue, time: g.time, slot: g.slot,
+      team1: g._team1 || g.team1, team2: g._team2 || g.team2, note: g.note || '',
+    })),
+  };
+  try {
+    await writeJsonFile('data/' + tid + '_schedule.json', payload, '日程の登録: ' + tid);
+    try { localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(payload)); } catch(e) {}
+    if (btn) btn.textContent = '✅ 保存しました';
+    renderSchedSaved();
+    setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = orig; } }, 2500);
+  } catch(e) {
+    if (btn) { btn.textContent = '❌ ' + e.message; }
+    setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = orig; } }, 4000);
+  }
+}
+
+// いま保存されている日程の要約を出す
+async function renderSchedSaved() {
+  const el = document.getElementById('schedSaved');
+  if (!el) return;
+  const tid = loadSession().tournament_id;
+  if (!tid) { el.innerHTML = '<span style="color:#dc2626;">大会IDが未設定です。</span>'; return; }
+  el.innerHTML = '<span style="color:var(--text-dim);">確認中...</span>';
+  let d = null;
+  try { d = await readJsonFile('data/' + tid + '_schedule.json'); } catch(e) {}
+  if (!d || !(d.games || []).length) {
+    el.innerHTML = '<span style="color:#8c6410;">この大会の日程はまだ登録されていません。</span>';
+    return;
+  }
+  const dates = [...new Set(d.games.map(g => g.date))].sort();
+  el.innerHTML = '登録済み：<b>' + d.games.length + '試合</b>／' + dates.length + '日分'
+    + '（' + esc(dates[0]) + ' 〜 ' + esc(dates[dates.length - 1]) + '）'
+    + '　<span style="color:var(--text-dim);">更新 ' + esc(String(d.updated || '').replace('T', ' ')) + '</span>';
+}
+
 function toggleBulkEmbed() {
   const wrap = document.getElementById('bulkEmbedPanelWrap');
   if (!wrap) return;
@@ -2451,11 +2825,262 @@ function renderGames(games) {
     + '</div>';
 }
 
+// ═══════════════════════════════════════════════════
+//  点検（アラート）
+// ═══════════════════════════════════════════════════
+// 2026-12-22 新設。
+// 高野連サイトは日付も更新時刻も出さず、次の試合日まで前回の結果が
+// 残り続ける。そのため「いつの試合か」の取り違いが起こりうる。
+// 自動では直せないので、おかしい兆候を見つけて画面の一番上で知らせる。
+//
+// 見張っているもの
+//   ① 同じ内容の試合が、別の日付にもある（日付またぎの重複）
+//   ② 同じ対戦が、同じ日に二重に登録されている
+//   ③ 試合日と、内容が最後に変わった日がずれている
+//   ④ 戦評の「◯時◯分試合開始」が、いまの時刻と矛盾している
+//   ⑤ 最初に見つけた時点ですでに「試合終了」だった
+//
+// 「確認した」を押した指摘は、内容が変わるまで出さない。
+
+const CHECK_ACK_KEY = 'koya_check_ack';
+function loadCheckAck() {
+  try { return JSON.parse(localStorage.getItem(CHECK_ACK_KEY) || '{}'); } catch(e) { return {}; }
+}
+function saveCheckAck(o) {
+  try { localStorage.setItem(CHECK_ACK_KEY, JSON.stringify(o)); } catch(e) {}
+}
+
+// last_changed は UTC で記録されている。日本時間の日付に直してから比べる
+function jstDateOf(iso) {
+  if (!iso) return '';
+  const s = String(iso);
+  const d = new Date(/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z');
+  if (isNaN(d.getTime())) return '';
+  return new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+function nowJstMinutes() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+// 戦評の先頭にある「10：00試合開始。」から開始時刻（分）を取り出す
+function startMinutesOf(g) {
+  const m = String(g.commentary || '').match(/^\s*(\d{1,2})\s*[:：]\s*(\d{2})/);
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+function hhmm(min) { return String(Math.floor(min / 60)) + ':' + String(min % 60).padStart(2, '0'); }
+function gameLabel(g) {
+  const sc = (g.total1 !== '' && g.total1 != null && g.total2 !== '' && g.total2 != null)
+    ? ' ' + g.total1 + '－' + g.total2 + ' ' : ' － ';
+  return (g.venue || g.region || '') + ' ' + (g.round || '') + '　'
+       + (g.team1 || '(未定)') + sc + (g.team2 || '(未定)');
+}
+function isEndedG(g) { return String(g.game_status || '').includes('終了'); }
+
+// ── 点検の本体。指摘の配列を返す ──
+function runChecks(games) {
+  const list = (games || []).filter(g => g && g.id);
+  const out = [];
+
+  // ① 日付をまたいだ重複：同じ枠・同じ内容が別の日付にもある
+  const bySlotSig = {};
+  for (const g of list) {
+    if (!g.url || !g.game_date) continue;
+    const k = (g.region || '') + '\u0001' + (g.round || '') + '\u0001' + slotSignature(g);
+    (bySlotSig[k] = bySlotSig[k] || []).push(g);
+  }
+  for (const k of Object.keys(bySlotSig)) {
+    const gs = bySlotSig[k];
+    const dates = [...new Set(gs.map(g => g.game_date))].sort();
+    if (dates.length < 2) continue;
+    out.push({
+      key: 'dupx|' + gs.map(g => g.id).sort().join(','),
+      level: 'warn',
+      title: '同じ試合が別の日付にもあります',
+      body: gameLabel(gs[0]) + '　→　' + dates.join(' と '),
+      why: '前回の試合の残りを、今日の試合として取り込んでしまった可能性があります。どちらか一方が誤りです。',
+      games: gs,
+      candelete: true,
+    });
+  }
+
+  // ② 同じ日の中の重複：同じ対戦が同じ日に2つ以上ある
+  const byDayPair = {};
+  for (const g of list) {
+    if (!g.game_date || !g.team1 || !g.team2) continue;
+    const pair = [normTeam(g.team1), normTeam(g.team2)].sort().join('\u0002');
+    const k = g.game_date + '\u0001' + pair;
+    (byDayPair[k] = byDayPair[k] || []).push(g);
+  }
+  for (const k of Object.keys(byDayPair)) {
+    const gs = byDayPair[k];
+    if (gs.length < 2) continue;
+    out.push({
+      key: 'dups|' + gs.map(g => g.id).sort().join(','),
+      level: 'warn',
+      title: '同じ対戦が、同じ日に二重に登録されています',
+      body: gs[0].game_date + '　' + (gs[0].team1 || '') + ' vs ' + (gs[0].team2 || '')
+          + '　→　' + gs.map(g => (g.venue || g.region || '') + ' ' + (g.round || '')).join(' と '),
+      why: '同じ対戦が同じ日に2度行われることはありません。会場や回戦の取り違いが疑われます。',
+      games: gs,
+      candelete: true,
+    });
+  }
+
+  // ③ 試合日と、内容が最後に変わった日のずれ
+  for (const g of list) {
+    if (!g.game_date || !g.last_changed) continue;
+    const d = jstDateOf(g.last_changed);
+    if (!d || d === g.game_date) continue;
+    out.push({
+      key: 'drift|' + g.id + '|' + d,
+      level: 'note',
+      title: '試合日のあとに内容が変わっています',
+      body: gameLabel(g) + '　試合日 ' + g.game_date + '　／　最後に変わった日 ' + d,
+      why: '訂正や手作業の結果であれば問題ありません。覚えがなければ、日付の取り違いを疑ってください。',
+      games: [g],
+      candelete: false,
+    });
+  }
+
+  // ④ 戦評の開始時刻との矛盾（当日の試合のみ見る）
+  const today = todayLocal();
+  const nowM  = nowJstMinutes();
+  for (const g of list) {
+    if (g.game_date !== today) continue;
+    const st = startMinutesOf(g);
+    if (st == null) continue;
+    if (st > nowM + 5) {
+      out.push({
+        key: 'future|' + g.id + '|' + st,
+        level: 'warn',
+        title: 'まだ始まっていないはずの試合が出ています',
+        body: gameLabel(g) + '　戦評の開始時刻 ' + hhmm(st) + '　／　いま ' + hhmm(nowM),
+        why: 'これから始まる時刻の試合が、すでに結果つきで出ています。前回の試合の残りと考えられます。',
+        games: [g], candelete: true,
+      });
+    } else if (isEndedG(g) && nowM - st < 45) {
+      out.push({
+        key: 'short|' + g.id + '|' + st,
+        level: 'note',
+        title: '試合時間が短すぎます',
+        body: gameLabel(g) + '　開始 ' + hhmm(st) + '　／　いま ' + hhmm(nowM) + '（' + (nowM - st) + '分）',
+        why: '45分で終わる試合はまずありません。前回の残りか、記載の誤りが疑われます。',
+        games: [g], candelete: false,
+      });
+    }
+  }
+
+  // ⑤ 最初に見つけた時点で、すでに「試合終了」だった
+  const bornEnded = list.filter(g => g.is_new && isEndedG(g) && g.game_date === today);
+  if (bornEnded.length) {
+    out.push({
+      key: 'born|' + bornEnded.map(g => g.id).sort().join(','),
+      level: 'note',
+      title: 'いきなり「試合終了」で現れた試合があります（' + bornEnded.length + '件）',
+      body: bornEnded.slice(0, 6).map(gameLabel).join(' ／ ') + (bornEnded.length > 6 ? ' ほか' : ''),
+      why: 'モニターを閉じている間に終わった試合であれば正常です。心当たりがなければ、前回の残りを取り込んだ疑いがあります。',
+      games: bornEnded, candelete: false,
+    });
+  }
+
+  return out;
+}
+
+// ── 画面の一番上に出す ──
+function renderCheckAlert(games) {
+  const box = document.getElementById('checkAlert');
+  if (!box) return;
+  let findings;
+  try { findings = runChecks(games); }
+  catch(e) { console.warn('点検でエラー:', e); box.style.display = 'none'; return; }
+
+  const ack = loadCheckAck();
+  const live = findings.filter(f => !ack[f.key]);
+  if (!live.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+
+  const warn = live.filter(f => f.level === 'warn').length;
+  const head = '<div class="chk-head">' + (warn ? '⚠️' : '🔎') + ' 点検：'
+    + (warn ? '<b>' + warn + '件の要確認</b>' : '')
+    + (warn && live.length > warn ? '　' : '')
+    + (live.length > warn ? (live.length - warn) + '件のお知らせ' : '')
+    + '<span style="font-weight:400;font-size:11.5px;margin-left:8px;">（高野連サイトは日付を出さないため、'
+    + '取り違いが起きていないかを機械で見張っています）</span>'
+    + '</div>';
+
+  const item = (f) => '<div class="chk-item ' + f.level + '">'
+    + '<div class="chk-t">' + esc(f.title) + '</div>'
+    + '<div class="chk-b">' + esc(f.body) + '</div>'
+    + '<div class="chk-w">' + esc(f.why) + '</div>'
+    + '<div class="chk-a">'
+    + (f.candelete ? f.games.map(g =>
+        '<button onclick="resolveByDelete(\'' + esc(g.id) + '\',\'' + esc(f.key) + '\')">'
+        + esc((g.game_date || '') + ' の方を削除') + '</button>').join('')
+      : '')
+    + '<button class="ghost" onclick="ackCheck(\'' + esc(f.key) + '\')">確認した</button>'
+    + '</div></div>';
+
+  // 件数が多いと画面が埋まるので、はじめは5件だけ出す
+  const SHOW = 5;
+  const shown = _checkExpanded ? live : live.slice(0, SHOW);
+  const rest  = live.length - shown.length;
+  const more  = rest > 0
+    ? '<div class="chk-a" style="margin-top:8px;">'
+      + '<button class="ghost" onclick="expandChecks()">ほか ' + rest + '件を見る</button></div>'
+    : (_checkExpanded && live.length > SHOW
+        ? '<div class="chk-a" style="margin-top:8px;">'
+          + '<button class="ghost" onclick="collapseChecks()">折りたたむ</button></div>'
+        : '');
+
+  box.innerHTML = head + shown.map(item).join('') + more
+    + '<div class="chk-foot">「確認した」を押すと、内容が変わるまで表示しません。'
+    + '削除した試合はGitHubのコミット履歴に残っているので、あとから戻せます。</div>';
+  box.style.display = '';
+}
+
+let _checkExpanded = false;
+function expandChecks()   { _checkExpanded = true;  render(); }
+function collapseChecks() { _checkExpanded = false; render(); }
+
+function ackCheck(key) {
+  const a = loadCheckAck();
+  a[key] = new Date().toISOString().slice(0, 19);
+  saveCheckAck(a);
+  render();
+}
+
+// 重複の解消：片方を消す
+async function resolveByDelete(gameId, key) {
+  if (!confirm('この試合を削除します。\n\n'
+             + '公開データからも取り除かれ、再クロールでも復活しません。\n'
+             + 'GitHubのコミット履歴には残るので、あとから戻せます。\n\nよろしいですか？')) return;
+  try {
+    const cur = loadCurrentData();
+    cur.games       = (cur.games       || []).filter(g => g.id !== gameId);
+    cur.saved_games = (cur.saved_games || []).filter(g => g.id !== gameId);
+    saveCurrentData(cur);
+
+    // 再クロールで復活しないよう、削除リストに入れる
+    try {
+      const bl = new Set(JSON.parse(localStorage.getItem(DELETED_IDS_KEY) || '[]'));
+      bl.add(gameId);
+      localStorage.setItem(DELETED_IDS_KEY, JSON.stringify([...bl]));
+    } catch(e) {}
+
+    await writeCurrentToGitHub('重複の解消（削除）: ' + gameId);
+    const a = loadCheckAck(); a[key] = 'resolved'; saveCheckAck(a);
+    render();
+  } catch(e) {
+    alert('削除に失敗しました：' + e.message);
+  }
+}
+
 function render() {
   const d       = loadCurrentData();
   const session = loadSession();
   // メタ情報（チーム名・ヘッダー情報）を適用してから描画
   const games   = enrichGamesWithMeta(d.games || [], session);
+  // 点検は当日分と履歴の両方を見る（日付をまたいだ重複は履歴側にある）
+  renderCheckAlert([...games, ...enrichGamesWithMeta(d.saved_games || [], session)]);
   const ok    = d.crawl_status !== 'error';
   const last  = d.last_updated ? fmt(d.last_updated) : '未取得';
   const count = games.filter(g => !HIDDEN_REGIONS.some(kw => (g.region||'').includes(kw))).length;

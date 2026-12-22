@@ -1,0 +1,1169 @@
+{
+  "format": "koya-team-master",
+  "version": 2,
+  "updated": "2026-12-22",
+  "note": "やぐらくんの「チーム名と球場名の登録」と同じ形式。teams と venues はそのまま読み込める。koyaren / venue_koyaren / _todo はやぐらくんが読まない追加項目で、バーチャル高野連が高野連サイトの表記を照合するために使う。",
+  "matching": {
+    "normalize": "半角スペース・全角スペースをすべて取り除いてから比較する",
+    "order": [
+      "name と一致するか",
+      "koyaren のいずれかと一致するか",
+      "どちらでもなければ「未登録」として知らせる"
+    ],
+    "on_unknown": "公開データには入れず、画面に未登録として表示する（黙って通さない）"
+  },
+  "teams": [
+    {
+      "name": "相生",
+      "ruby": "あいおい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7244/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "相生学院",
+      "ruby": "あいおいがくいん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7245/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "相生産",
+      "ruby": "あいおいさん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7246/index.shtml",
+      "koyaren": [
+        "相生産業"
+      ]
+    },
+    {
+      "name": "明石",
+      "ruby": "あかし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7247/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "明石北",
+      "ruby": "あかしきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7248/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "明石高専",
+      "ruby": "あかしこうせん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7249/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "明石清水",
+      "ruby": "あかししみず",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7250/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "明石商",
+      "ruby": "あかししょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7251/index.shtml",
+      "koyaren": [
+        "明石商業"
+      ]
+    },
+    {
+      "name": "明石城西",
+      "ruby": "あかしじょうさい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7252/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "明石西",
+      "ruby": "あかしにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7253/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "明石南",
+      "ruby": "あかしみなみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7254/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "赤穂",
+      "ruby": "あこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7255/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "網干",
+      "ruby": "あぼし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7257/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "尼崎稲園",
+      "ruby": "あまがさきいなぞの",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7260/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "尼崎小田",
+      "ruby": "あまがさきおだ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7261/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "尼崎北",
+      "ruby": "あまがさききた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7262/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "尼崎双星",
+      "ruby": "あまがさきそうせい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7264/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "尼崎西",
+      "ruby": "あまがさきにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7265/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "有馬",
+      "ruby": "ありま",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7266/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "淡路",
+      "ruby": "あわじ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7267/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "淡路三原",
+      "ruby": "あわじみはら",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7268/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "伊川谷",
+      "ruby": "いかわだに",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7269/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "伊川谷北",
+      "ruby": "いかわだにきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7270/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "育英",
+      "ruby": "いくえい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7271/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "生野",
+      "ruby": "いくの",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7272/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "出石",
+      "ruby": "いずし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7273/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "伊丹北",
+      "ruby": "いたみきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7276/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "伊丹西",
+      "ruby": "いたみにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7277/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "市尼崎",
+      "ruby": "いちあまがさき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7259/index.shtml",
+      "koyaren": [
+        "市立尼崎"
+      ]
+    },
+    {
+      "name": "市伊丹",
+      "ruby": "いちいたみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7275/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "市川",
+      "ruby": "いちかわ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7278/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "市西宮",
+      "ruby": "いちにしのみや",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7355/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "猪名川",
+      "ruby": "いながわ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7279/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "伊和",
+      "ruby": "いわ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7280/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "小野",
+      "ruby": "おの",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7281/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "小野工",
+      "ruby": "おのこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7282/index.shtml",
+      "koyaren": [
+        "小野工業"
+      ]
+    },
+    {
+      "name": "柏原",
+      "ruby": "かいばら",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7283/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "加古川北",
+      "ruby": "かこがわきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7284/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "加古川西",
+      "ruby": "かこがわにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7285/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "加古川東",
+      "ruby": "かこがわひがし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7286/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "加古川南",
+      "ruby": "かこがわみなみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7287/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "香住",
+      "ruby": "かすみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7288/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "上郡",
+      "ruby": "かみごおり",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7289/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "川西北陵",
+      "ruby": "かわにしほくりょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7290/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "川西緑台",
+      "ruby": "かわにしみどりだい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7291/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "川西明峰",
+      "ruby": "かわにしめいほう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7292/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "関学",
+      "ruby": "かんがく",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7293/index.shtml",
+      "koyaren": [
+        "関西学院"
+      ]
+    },
+    {
+      "name": "神崎",
+      "ruby": "かんざき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7294/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "北神戸総合",
+      "ruby": "きたこうべそうごう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8790/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "北須磨",
+      "ruby": "きたすま",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7295/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "県芦屋",
+      "ruby": "けんあしや",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7256/index.shtml",
+      "koyaren": [
+        "県立芦屋"
+      ]
+    },
+    {
+      "name": "県尼崎",
+      "ruby": "けんあまがさき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7258/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "県尼崎工",
+      "ruby": "けんあまがさきこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7263/index.shtml",
+      "koyaren": [
+        "尼崎工業"
+      ]
+    },
+    {
+      "name": "県伊丹",
+      "ruby": "けんいたみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7274/index.shtml",
+      "koyaren": [
+        "県立伊丹"
+      ]
+    },
+    {
+      "name": "県神戸商",
+      "ruby": "けんこうべしょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7305/index.shtml",
+      "koyaren": [
+        "神戸商業"
+      ]
+    },
+    {
+      "name": "県西宮",
+      "ruby": "けんにしのみや",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7352/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "県農",
+      "ruby": "けんのう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7365/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "香寺",
+      "ruby": "こうでら",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7296/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "甲南",
+      "ruby": "こうなん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7297/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸",
+      "ruby": "こうべ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7298/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸科技",
+      "ruby": "こうべかぎ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7299/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸学園都市",
+      "ruby": "こうべがくえんとし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8791/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸北",
+      "ruby": "こうべきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7300/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸高専",
+      "ruby": "こうべこうせん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7301/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸甲北",
+      "ruby": "こうべこうほく",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7302/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸弘陵",
+      "ruby": "こうべこうりょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7303/index.shtml",
+      "koyaren": [
+        "神戸弘陵学園"
+      ]
+    },
+    {
+      "name": "神戸国際大付",
+      "ruby": "こうべこくさいだいふ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7304/index.shtml",
+      "koyaren": [
+        "神戸国際大付属",
+        "神戸国際大附属",
+        "神戸国際大附"
+      ]
+    },
+    {
+      "name": "神戸鈴蘭台",
+      "ruby": "こうべすずらんだい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7306/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸高塚",
+      "ruby": "こうべたかつか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7308/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神戸第一",
+      "ruby": "こうべだいいち",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7307/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "甲陽",
+      "ruby": "こうよう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7309/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "琴丘",
+      "ruby": "ことがおか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7310/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "彩星工科",
+      "ruby": "さいせいこうか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8551/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "篠山産",
+      "ruby": "ささやまさん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7312/index.shtml",
+      "koyaren": [
+        "篠山産業"
+      ]
+    },
+    {
+      "name": "篠山鳳鳴",
+      "ruby": "ささやまほうめい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7313/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "佐用",
+      "ruby": "さよう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7314/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三田学園",
+      "ruby": "さんだがくえん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7315/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三田祥雲館",
+      "ruby": "さんだしょううんかん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7316/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三田松聖",
+      "ruby": "さんだしょうせい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7317/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三田西陵",
+      "ruby": "さんだせいりょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7318/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "飾磨",
+      "ruby": "しかま",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7319/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "飾磨工",
+      "ruby": "しかまこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7320/index.shtml",
+      "koyaren": [
+        "飾磨工業"
+      ]
+    },
+    {
+      "name": "松陰兵庫",
+      "ruby": "しょういんひょうご",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8888/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "松陽",
+      "ruby": "しょうよう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7323/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神院大付",
+      "ruby": "しんいんだいふ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7311/index.shtml",
+      "koyaren": [
+        "神戸学院大附",
+        "神戸学院大附属"
+      ]
+    },
+    {
+      "name": "神港学園",
+      "ruby": "しんこうがくえん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7324/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "神港橘",
+      "ruby": "しんこうたちばな",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7325/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "淳心",
+      "ruby": "じゅんしん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7322/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "自由ケ丘",
+      "ruby": "じゆうがおか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7321/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "須磨学園",
+      "ruby": "すまがくえん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7326/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "須磨翔風",
+      "ruby": "すましょうふう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7327/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "須磨友が丘",
+      "ruby": "すまともがおか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7328/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "須磨東",
+      "ruby": "すまひがし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7329/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "洲本",
+      "ruby": "すもと",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7330/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "洲本実",
+      "ruby": "すもとじつ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7331/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "星陵",
+      "ruby": "せいりょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7332/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "蒼開",
+      "ruby": "そうかい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7333/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "園田",
+      "ruby": "そのだ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8887/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "太子",
+      "ruby": "たいし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7334/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "多可",
+      "ruby": "たか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7335/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "高砂",
+      "ruby": "たかさご",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7336/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "高砂南",
+      "ruby": "たかさごみなみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7337/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "宝塚",
+      "ruby": "たからづか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7338/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "宝塚北",
+      "ruby": "たからづかきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7339/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "宝塚西",
+      "ruby": "たからづかにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7340/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "宝塚東",
+      "ruby": "たからづかひがし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7341/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "滝川",
+      "ruby": "たきがわ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7342/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "滝川第二",
+      "ruby": "たきがわだいに",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7343/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "龍野",
+      "ruby": "たつの",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7344/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "龍野北",
+      "ruby": "たつのきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7345/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "千種",
+      "ruby": "ちくさ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7346/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "智辯和歌山",
+      "ruby": "ちべんわかやま",
+      "url": "",
+      "pref": "和歌山",
+      "koyaren": []
+    },
+    {
+      "name": "津名",
+      "ruby": "つな",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7347/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "東播工",
+      "ruby": "とうばんこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7348/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "東洋大姫路",
+      "ruby": "とうようだいひめじ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7349/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "豊岡",
+      "ruby": "とよおか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7350/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "豊岡総合",
+      "ruby": "とよおかそうごう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7351/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "長田",
+      "ruby": "ながた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7362/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "灘",
+      "ruby": "なだ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7361/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "鳴尾",
+      "ruby": "なるお",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7360/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "仁川",
+      "ruby": "にがわ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7359/index.shtml",
+      "koyaren": [
+        "仁川学院"
+      ]
+    },
+    {
+      "name": "西宮今津",
+      "ruby": "にしのみやいまづ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7358/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西宮甲山",
+      "ruby": "にしのみやかぶとやま",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7354/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西宮北",
+      "ruby": "にしのみやきた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7353/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西宮苦楽園",
+      "ruby": "にしのみやくらくえん",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8792/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西宮東",
+      "ruby": "にしのみやひがし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7356/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西宮南",
+      "ruby": "にしのみやみなみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7357/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西脇",
+      "ruby": "にしわき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7363/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "西脇工",
+      "ruby": "にしわきこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7364/index.shtml",
+      "koyaren": [
+        "西脇工業"
+      ]
+    },
+    {
+      "name": "能代",
+      "ruby": "のしろ",
+      "url": "",
+      "pref": "秋田",
+      "koyaren": [
+        "秋田県立　能代"
+      ]
+    },
+    {
+      "name": "白陵",
+      "ruby": "はくりょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7366/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "浜坂",
+      "ruby": "はまさか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7367/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "播磨福崎",
+      "ruby": "はりまふくさき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8794/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "播磨南",
+      "ruby": "はりまみなみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7368/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "氷上",
+      "ruby": "ひかみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7371/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "氷上西",
+      "ruby": "ひかみにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7372/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "東播磨",
+      "ruby": "ひがしすま",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7370/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "東灘",
+      "ruby": "ひがしなだ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7369/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "雲雀丘",
+      "ruby": "ひばりがおか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7373/index.shtml",
+      "koyaren": [
+        "雲雀丘学園"
+      ]
+    },
+    {
+      "name": "姫路",
+      "ruby": "ひめじ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7374/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "姫路市立",
+      "ruby": "ひめじいちりつ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8889/index.shtml",
+      "koyaren": [
+        "市立姫路"
+      ]
+    },
+    {
+      "name": "姫路海稜",
+      "ruby": "ひめじかいりょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8793/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "姫路工",
+      "ruby": "ひめじこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7375/index.shtml",
+      "koyaren": [
+        "姫路工業"
+      ]
+    },
+    {
+      "name": "姫路飾西",
+      "ruby": "ひめじしきさい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7376/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "姫路商",
+      "ruby": "ひめじしょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7377/index.shtml",
+      "koyaren": [
+        "姫路商業"
+      ]
+    },
+    {
+      "name": "姫路西",
+      "ruby": "ひめじにし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7378/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "姫路東",
+      "ruby": "ひめじひがし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7379/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "姫路別所",
+      "ruby": "ひめじべっしょ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7380/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "姫路南",
+      "ruby": "ひめじみなみ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7381/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "兵庫",
+      "ruby": "ひょうご",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7382/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "兵庫県立大付",
+      "ruby": "ひょうごけんりつだいふ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7383/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "兵庫工",
+      "ruby": "ひょうごこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7384/index.shtml",
+      "koyaren": [
+        "兵庫工業"
+      ]
+    },
+    {
+      "name": "葺合",
+      "ruby": "ふきあい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7385/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "福崎",
+      "ruby": "ふくさき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7386/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "北条",
+      "ruby": "ほうじょう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7387/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "報徳",
+      "ruby": "ほうとく",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7388/index.shtml",
+      "koyaren": [
+        "報徳学園"
+      ]
+    },
+    {
+      "name": "北摂三田",
+      "ruby": "ほくせつさんだ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7389/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "舞子",
+      "ruby": "まいこ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7390/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "御影",
+      "ruby": "みかげ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7391/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三木",
+      "ruby": "みき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7392/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三木北",
+      "ruby": "みききた",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7393/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三木総合",
+      "ruby": "みきそうごう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/8789/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "三木東",
+      "ruby": "みきひがし",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7394/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "武庫荘総合",
+      "ruby": "むこのそうそうごう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7395/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "村岡",
+      "ruby": "むらおか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7396/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "村野工",
+      "ruby": "むらのこう",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7397/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "社",
+      "ruby": "やしろ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7398/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "柳",
+      "ruby": "やなぎ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7412/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "山崎",
+      "ruby": "やまさき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7399/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "夢前",
+      "ruby": "ゆめさき",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7400/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "夢野台",
+      "ruby": "ゆめのだい",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7401/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "八鹿",
+      "ruby": "ようか",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7402/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "吉川",
+      "ruby": "よかわ",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7403/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "六甲アイランド",
+      "ruby": "ろっこうあいらんど",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7404/index.shtml",
+      "koyaren": []
+    },
+    {
+      "name": "和田山",
+      "ruby": "わだやま",
+      "url": "https://www.kobe-np.co.jp/news/sports/koya/school/7405/index.shtml",
+      "koyaren": []
+    }
+  ],
+  "venues": [
+    "明石トーカロ",
+    "尼崎市ベイコム",
+    "淡路市ＲｅＦｉｌｌ",
+    "三田市神姫バスキッピー",
+    "Ｇ７スタジアム神戸",
+    "高砂",
+    "豊岡こうのとり",
+    "姫路市ウインク",
+    "ほっともっとフィールド神戸"
+  ],
+  "venue_koyaren": {
+    "明石トーカロ": [
+      "明石"
+    ],
+    "尼崎市ベイコム": [
+      "尼崎"
+    ],
+    "淡路市ＲｅＦｉｌｌ": [
+      "淡路"
+    ],
+    "姫路市ウインク": [
+      "姫路"
+    ],
+    "高砂": [
+      "高砂"
+    ],
+    "豊岡こうのとり": [
+      "豊岡"
+    ],
+    "ほっともっとフィールド神戸": [],
+    "Ｇ７スタジアム神戸": [],
+    "三田市神姫バスキッピー": []
+  },
+  "venue_todo": {
+    "ambiguous": [
+      "ほっともっとフィールド神戸",
+      "Ｇ７スタジアム神戸"
+    ],
+    "ambiguous_note": "高野連サイトはどちらも「神戸」と書くため、サイトの表記だけでは球場を決められない。日程で決める。",
+    "no_koyaren_slot": [
+      "三田市神姫バスキッピー"
+    ],
+    "missing_from_venues": [
+      "城山／春日",
+      "北神戸",
+      "軟式",
+      "近畿／全国大会等"
+    ],
+    "missing_note": "高野連サイトには枠があるが、そちらの球場一覧に無いもの。正式名称を教えてください。"
+  }
+}
